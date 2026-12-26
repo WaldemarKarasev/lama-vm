@@ -1,0 +1,4 @@
+[submodule "third_party/Lama"]
+	path = third_party/Lama
+	url = https://github.com/PLTools/Lama.git
+	branch = 1.20
