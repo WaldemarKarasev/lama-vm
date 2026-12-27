@@ -1,17 +1,30 @@
-add_library(vm-core core.cpp)
+cmake_minimum_required(VERSION 3.20)
 
-target_compile_options(vm-core PRIVATE
-    -Wall
-    -Wextra
-    -Wpedantic
+add_library(lvm-core STATIC 
+    src/vm.cpp
+)
+add_library(lvm::core ALIAS lvm-core)
+
+target_include_directories(lvm-core
+    PUBLIC
+        ${CMAKE_CURRENT_SOURCE_DIR}/include
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/src
 )
 
-# add_executable(lama-vm main.cpp)
+target_compile_options(lvm-core
+    PUBLIC
+        -m32
+    PRIVATE
+        -Wall
+        -Wextra
+        -Wpedantic
+)
 
-# target_compile_options(lama-vm PRIVATE
-#     -Wall
-#     -Wextra
-#     -Wpedantic
-# )
+target_link_options(lvm-core PUBLIC
+    -m32
+)
 
-# target_link_libraries(lama-vm PRIVATE vm-core)
+target_link_libraries(lvm-core PRIVATE
+    Lama::Runtime
+)

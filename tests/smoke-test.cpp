@@ -1,7 +1,10 @@
-#include <vm/core.hpp>
+#include <lvm/vm.hpp>
 
-int main() {
-    lvm::vm::info();
+int main()
+{
+    lvm::VirtualMachine vm;
+
+    vm.run();
 
     return 0;
 }
