@@ -1,0 +1,75 @@
+MODE ?= Release
+
+BUILD_DIR := build/$(MODE)
+
+LAMA_DIR := $(CURDIR)/third_party/Lama
+RUNTIME_DIR := $(LAMA_DIR)/runtime
+RUNTIME_LIB := $(RUNTIME_DIR)/runtime.a
+
+RUNTIME_SOURCES := $(addprefix $(RUNTIME_DIR)/, \
+    runtime.c runtime.h gc.c gc.h Makefile)
+
+OPAM_SWITCH := lama-vm
+
+.PHONY: all clean configure-env
+.PHONY: build-lama build-lamac build-runtime build-byterun build-vm
+
+all: build-lama build-vm
+
+# Lama env configuration
+configure-env:
+	git submodule update --init --recursive
+	./scripts/configure-env.sh
+
+# Lama steps
+build-lamac:
+	opam exec --switch=$(OPAM_SWITCH) -- $(MAKE) -C $(LAMA_DIR)/src
+
+build-runtime: $(RUNTIME_LIB)
+
+$(RUNTIME_LIB): $(RUNTIME_SOURCES)
+	$(MAKE) -C $(RUNTIME_DIR)
+
+build-byterun: build-runtime
+	$(MAKE) -C $(LAMA_DIR)/byterun
+
+build-lama: build-lamac build-byterun
+
+# vm build
+configure:
+	cmake -S . -B $(BUILD_DIR) \
+	    -DCMAKE_BUILD_TYPE=$(MODE) \
+	    -DCMAKE_CXX_COMPILER=$(CXX) \
+	    -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+
+build-vm: build-runtime configure
+	cmake --build $(BUILD_DIR)
+
+# tests recipes
+.PHONY: test test-vm test-regression
+
+test: test-vm test-regression
+
+test-vm: build-vm
+	ctest --test-dir $(BUILD_DIR) --output-on-failure
+
+test-regression: build-vm build-lamac
+	@echo "TODO: Add regression tests"
+
+clean:
+	rm -rf build
+
+# formatter
+.PHONY: format format-check
+
+format:
+	find vm tests -type f \
+	    \( -name '*.cpp' -o -name '*.hpp' -o -name '*.h' \) \
+	    -exec clang-format-20 -i {} +
+
+		.PHONY: format-check
+
+format-check:
+	find vm tests -type f \
+	    \( -name '*.cpp' -o -name '*.hpp' -o -name '*.h' \) \
+	    -exec clang-format-20 --dry-run --Werror {} +
