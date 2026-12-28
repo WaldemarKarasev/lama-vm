@@ -2,6 +2,7 @@
 
 #include "bytecode/opcode.hpp"
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <span>
 
@@ -13,8 +14,8 @@ struct Instruction {
     std::size_t offset;
     std::size_t next_offset;
 
-    std::size_t first{};
-    std::size_t second{};
+    std::int32_t first{};
+    std::int32_t second{};
 
     std::span<const std::byte> captures{};
 };

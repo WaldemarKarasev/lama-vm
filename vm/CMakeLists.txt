@@ -1,5 +1,6 @@
 add_library(lvm-core STATIC 
     src/vm.cpp
+    src/disassembler.cpp
     src/bytecode/file.cpp
     src/bytecode/decoder.cpp
 )
