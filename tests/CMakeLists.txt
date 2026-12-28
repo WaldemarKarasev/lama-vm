@@ -24,6 +24,7 @@ add_executable(unit-tests
     unit/reader-test.cpp
     unit/file-test.cpp
     unit/opcode-test.cpp
+    unit/decoder-test.cpp
 )
 
 target_link_libraries(unit-tests PRIVATE
