@@ -54,7 +54,6 @@ configure:
 	cmake -S . -B $(BUILD_DIR) \
 	    -DCMAKE_BUILD_TYPE=$(MODE) \
 	    -DCMAKE_CXX_COMPILER=$(CXX) \
-	    -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
 		-DBUILD_TESTING=$(BUILD_TESTING)
 
 build-vm: build-runtime configure
@@ -81,14 +80,12 @@ test-regression: build-vm build-lamac
 .PHONY: format format-check
 
 format:
-	find vm tests -type f \
+	find ${SOURCE_DIR} -type f \
 	    \( -name '*.cpp' -o -name '*.hpp' -o -name '*.h' \) \
 	    -exec clang-format-20 -i {} +
 
-		.PHONY: format-check
-
 format-check:
-	find vm tests -type f \
+	find ${SOURCE_DIR} -type f \
 	    \( -name '*.cpp' -o -name '*.hpp' -o -name '*.h' \) \
 	    -exec clang-format-20 --dry-run --Werror {} +
 

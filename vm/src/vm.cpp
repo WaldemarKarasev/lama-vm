@@ -13,9 +13,9 @@ int root = BOX(0);
 
 namespace lvm {
 
-void VirtualMachine::run() { 
-    Lwrite(BOX(42)); 
-    // Lwrite(42); 
+void VirtualMachine::run() {
+    Lwrite(BOX(42));
+    // Lwrite(42);
 }
 
 } // namespace lvm

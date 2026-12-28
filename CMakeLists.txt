@@ -8,6 +8,10 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
+# global compiler options
+add_compile_options(-m32)
+add_link_options(-m32)
+
 # options
 option(BUILD_TESTING "Build tests" ON)
 

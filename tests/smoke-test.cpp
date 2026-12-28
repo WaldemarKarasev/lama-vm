@@ -1,7 +1,6 @@
 #include <lvm/vm.hpp>
 
-int main()
-{
+int main() {
     lvm::VirtualMachine vm;
 
     vm.run();

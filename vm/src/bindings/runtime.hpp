@@ -7,5 +7,4 @@ extern "C" {
 
 // for smoke-test only
 int Lwrite(int n);
-
 }
