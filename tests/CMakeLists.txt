@@ -22,6 +22,7 @@ include(GoogleTest)
 
 add_executable(unit-tests
     unit/reader-test.cpp
+    unit/file-test.cpp
 )
 
 target_link_libraries(unit-tests PRIVATE
@@ -53,8 +54,5 @@ add_test(
 
 set_tests_properties(smoke-test PROPERTIES
     PASS_REGULAR_EXPRESSION "42"
-)
-
-gtest_discover_tests(smoke-test
-    PROPERTIES LABELS "smoke"
+    LABELS "smoke"
 )
