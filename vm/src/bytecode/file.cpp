@@ -22,6 +22,10 @@ std::size_t read_size(Reader &reader, const char *field) {
     return static_cast<std::size_t>(value);
 }
 
+constexpr auto header_size = 3 * sizeof(std::int32_t);
+
+constexpr auto symbol_size = 2 * sizeof(std::int32_t);
+
 } // namespace
 
 File File::load(const std::filesystem::path &path) {
@@ -75,7 +79,63 @@ File File::parse(std::vector<std::byte> data) {
         throw std::runtime_error("Missing code or final 0xff");
     }
 
-    return File{std::move(data), globals, symbols, strings_offset, code_offset};
+    if (strings_size != 0 && data[code_offset - 1] != std::byte{0}) {
+        throw std::runtime_error("Unterminated string table");
+    }
+
+    File file{std::move(data), globals, symbols, strings_offset, code_offset};
+
+    for (std::size_t i = 0; i < symbols; ++i) {
+        (void)file.symbol_offsets(i);
+    }
+
+    return file;
+}
+
+// symbols
+
+std::string_view File::string_at(std::size_t offset) const & {
+    if (offset >= string_table_size()) {
+        throw std::out_of_range("String offset out of range");
+    }
+
+    auto tail = std::span{data_}.subspan(strings_offset_ + offset,
+                                         string_table_size() - offset);
+
+    auto end = std::ranges::find(tail, std::byte{0});
+
+    return {reinterpret_cast<const char *>(tail.data()),
+            static_cast<std::size_t>(end - tail.begin())};
+}
+
+std::pair<std::size_t, std::size_t>
+File::symbol_offsets(std::size_t index) const {
+    if (index >= symbols_) {
+        throw std::out_of_range("Public symbol index out of range");
+    }
+
+    auto pos = header_size + index * symbol_size;
+
+    Reader reader{std::span{data_}.subspan(pos, symbol_size)};
+
+    auto name = read_size(reader, "symbol name offset");
+    auto target = read_size(reader, "symbol code offset");
+
+    if (name >= string_table_size()) {
+        throw std::runtime_error("Invalid symbol name offset");
+    }
+
+    if (target >= code().size() - 1) {
+        throw std::runtime_error("Invalid symbol code offset");
+    }
+
+    return {name, target};
+}
+
+PublicSymbol File::public_symbol(std::size_t index) const & {
+    auto [name, target] = symbol_offsets(index);
+
+    return {string_at(name), target};
 }
 
 } // namespace lvm::bytecode

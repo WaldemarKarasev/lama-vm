@@ -106,5 +106,105 @@ TEST(FileTest, RejectMissingEndMarker) {
     EXPECT_THROW(File::parse(std::move(data)), std::runtime_error);
 }
 
+TEST(FileTest, ReadString) {
+    auto file = File::parse(make_bytecode());
+
+    auto symbol = file.string_at(0);
+
+    EXPECT_EQ(symbol, "main");
+    EXPECT_EQ(symbol.size(), 4u);
+}
+
+TEST(FileTest, RejectInvalidStringOffset) {
+    auto file = File::parse(make_bytecode());
+
+    EXPECT_THROW(file.string_at(5), std::out_of_range);
+}
+
+TEST(FileTest, ReadPublicSymbol) {
+    auto file = File::parse(make_bytecode());
+
+    auto symbol = file.public_symbol(0);
+
+    EXPECT_EQ(symbol.name, "main");
+    EXPECT_EQ(symbol.code_offset, 0u);
+}
+
+TEST(FileTest, RejectInvalidPublicSymbolIndex) {
+    auto file = File::parse(make_bytecode());
+
+    EXPECT_THROW(file.public_symbol(1), std::out_of_range);
+}
+
+TEST(FileTest, FindPublicSymbol) {
+    File file = File::parse(make_bytecode());
+
+    auto symbols = file.public_symbols();
+
+    auto it = std::ranges::find(
+        symbols,
+        "main",
+        &PublicSymbol::name
+    );
+
+    ASSERT_NE(it, symbols.end());
+
+    EXPECT_EQ((*it).code_offset, 0u);
+}
+
+TEST(FileTest, RejectUnterminatedStringTable) {
+    auto data = make_bytecode();
+
+    data[24] = std::byte{0x41};
+
+    EXPECT_THROW(File::parse(std::move(data)), std::runtime_error);
+}
+
+TEST(FileTest, RejectInvalidSymbolNameOffset) {
+    auto data = make_bytecode();
+
+    data[12] = std::byte{0x05};
+
+    EXPECT_THROW(File::parse(std::move(data)), std::runtime_error);
+}
+
+TEST(FileTest, RejectInvalidSymbolCodeOffset) {
+    auto data = make_bytecode();
+
+    data[16] = std::byte{0x0a};
+
+    EXPECT_THROW(File::parse(std::move(data)), std::runtime_error);
+}
+
+TEST(FileTest, ReadMultiplePublicSymbols) {
+    auto data = make_bytecode();
+
+    data[0] = std::byte{7}; // String table size
+    data[8] = std::byte{2}; // Public symbols count
+
+    constexpr std::uint8_t raw[] = {
+        0x05, 0x00, 0x00, 0x00, // name offset for symbol 1
+        0x09, 0x00, 0x00, 0x00  // code offset for symbol 1
+    };
+
+    auto entry = std::as_bytes(std::span{raw});
+
+    data.insert(data.begin() + 20, entry.begin(), entry.end());
+
+    data.insert(data.begin() + 33, {
+        std::byte{'x'},
+        std::byte{0}
+    });
+
+    auto file = File::parse(std::move(data));
+
+    EXPECT_EQ(file.public_symbols_count(), 2u);
+
+    auto symbol = file.public_symbol(1);
+
+    EXPECT_EQ(symbol.name, "x");
+    EXPECT_EQ(symbol.code_offset, 9u);
+}
+
 } // namespace
 } // namespace lvm::bytecode

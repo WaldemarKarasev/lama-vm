@@ -2,10 +2,17 @@
 
 #include <cstddef>
 #include <filesystem>
+#include <ranges>
 #include <span>
+#include <string_view>
 #include <vector>
 
 namespace lvm::bytecode {
+
+struct PublicSymbol {
+    std::string_view name;
+    std::size_t code_offset;
+};
 
 class File {
   public:
@@ -27,13 +34,27 @@ class File {
 
     std::span<const std::byte> code() const && = delete;
 
+    std::string_view string_at(std::size_t offset) const &;
+    std::string_view string_at(std::size_t) const && = delete;
+
+    PublicSymbol public_symbol(std::size_t offset) const &;
+    PublicSymbol public_symbol(std::size_t) const && = delete;
+
+    auto public_symbols() const & {
+        return std::views::iota(std::size_t{0}, symbols_) |
+               std::views::transform(
+                   [this](std::size_t index) { return public_symbol(index); });
+    }
+
+    auto public_symbols() const && = delete;
+
   private:
-    File(std::vector<std::byte> data, std::size_t globals, std::size_t symbols, std::size_t strings_offset, std::size_t code_offset) noexcept
-          : data_(std::move(data))
-          , globals_(globals)
-          , symbols_(symbols)
-          , strings_offset_(strings_offset)
-          , code_offset_(code_offset) {}
+    File(std::vector<std::byte> data, std::size_t globals, std::size_t symbols,
+         std::size_t strings_offset, std::size_t code_offset) noexcept
+        : data_(std::move(data)), globals_(globals), symbols_(symbols),
+          strings_offset_(strings_offset), code_offset_(code_offset) {}
+
+    std::pair<std::size_t, std::size_t> symbol_offsets(std::size_t index) const;
 
   private:
     std::vector<std::byte> data_;
