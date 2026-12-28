@@ -12,7 +12,7 @@ struct Instruction {
     OpcodeInfo info;
 
     std::size_t offset;
-    std::size_t next_offset;
+    std::size_t next_offset{};
 
     std::int32_t first{};
     std::int32_t second{};

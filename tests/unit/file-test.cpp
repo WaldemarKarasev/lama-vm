@@ -15,8 +15,8 @@ namespace {
 std::vector<std::byte> make_bytecode() {
     constexpr std::uint8_t raw[] = {
         // Header
-        0x05, 0x00, 0x00, 0x00,   // string table size
-        0x01, 0x00, 0x00, 0x00,   // number of global variables
+        0x05, 0x00, 0x00, 0x00, // string table size
+        0x01, 0x00, 0x00, 0x00, // number of global variables
         0x01, 0x00, 0x00, 0x00, // number of public symbols
 
         // Public symbol
@@ -39,6 +39,21 @@ std::vector<std::byte> make_bytecode() {
     auto bytes = std::as_bytes(std::span{raw});
 
     return {bytes.begin(), bytes.end()};
+}
+
+std::vector<std::byte> make_program(std::initializer_list<std::uint8_t> code) {
+    auto data = make_bytecode();
+
+    // Remove the original code section.
+    data.resize(25);
+
+    for (auto byte : code) {
+        data.push_back(std::byte{byte});
+    }
+
+    data.push_back(std::byte{0xff});
+
+    return data;
 }
 
 TEST(FileTest, ReadHeader) {
@@ -141,11 +156,7 @@ TEST(FileTest, FindPublicSymbol) {
 
     auto symbols = file.public_symbols();
 
-    auto it = std::ranges::find(
-        symbols,
-        "main",
-        &PublicSymbol::name
-    );
+    auto it = std::ranges::find(symbols, "main", &PublicSymbol::name);
 
     ASSERT_NE(it, symbols.end());
 
@@ -191,10 +202,7 @@ TEST(FileTest, ReadMultiplePublicSymbols) {
 
     data.insert(data.begin() + 20, entry.begin(), entry.end());
 
-    data.insert(data.begin() + 33, {
-        std::byte{'x'},
-        std::byte{0}
-    });
+    data.insert(data.begin() + 33, {std::byte{'x'}, std::byte{0}});
 
     auto file = File::parse(std::move(data));
 
@@ -204,6 +212,86 @@ TEST(FileTest, ReadMultiplePublicSymbols) {
 
     EXPECT_EQ(symbol.name, "x");
     EXPECT_EQ(symbol.code_offset, 9u);
+}
+
+TEST(FileTest, AcceptForwardJump) {
+    auto data = make_program({
+        0x15, 0x05, 0x00, 0x00, 0x00, // JMP 5
+        0x16                          // END
+    });
+
+    EXPECT_NO_THROW(File::parse(std::move(data)));
+}
+
+TEST(FileTest, AcceptBackwardJump) {
+    auto data = make_program({
+        0x18,                         // DROP
+        0x15, 0x00, 0x00, 0x00, 0x00  // JMP 0
+    });
+
+    EXPECT_NO_THROW(File::parse(std::move(data)));
+}
+
+TEST(FileTest, RejectJumpIntoOperand) {
+    auto data = make_program({
+        0x15, 0x02, 0x00, 0x00, 0x00, // JMP 2
+        0x16
+    });
+
+    EXPECT_THROW(File::parse(std::move(data)), std::runtime_error);
+}
+
+TEST(FileTest, RejectJumpOutsideCode) {
+    auto data = make_program({
+        0x15, 0xff, 0x00, 0x00, 0x00, // JMP 255
+        0x16
+    });
+
+    EXPECT_THROW(File::parse(std::move(data)), std::runtime_error);
+}
+
+TEST(FileTest, RejectJumpToEndMarker) {
+    auto data = make_program({
+        0x15, 0x06, 0x00, 0x00, 0x00, // JMP 6
+        0x16
+    });
+
+    EXPECT_THROW(File::parse(std::move(data)), std::runtime_error);
+}
+
+TEST(FileTest, RejectInvalidGlobalIndex) {
+    auto data = make_program({
+        0x20, 0x01, 0x00, 0x00, 0x00, // LD G(1)
+        0x16
+    });
+
+    EXPECT_THROW(File::parse(std::move(data)), std::runtime_error);
+}
+
+TEST(FileTest, RejectInvalidStringOperand) {
+    auto data = make_program({
+        0x11, 0x05, 0x00, 0x00, 0x00, // STRING 5
+        0x16
+    });
+
+    EXPECT_THROW(File::parse(std::move(data)), std::runtime_error);
+}
+
+TEST(FileTest, AcceptNegativeConstant) {
+    auto data = make_program({
+        0x10, 0xff, 0xff, 0xff, 0xff, // CONST -1
+        0x16
+    });
+
+    EXPECT_NO_THROW(File::parse(std::move(data)));
+}
+
+TEST(FileTest, RejectPublicSymbolInsideOperand) {
+    auto data = make_bytecode();
+
+    data[16] = std::byte{0x02};
+
+    EXPECT_THROW(File::parse(std::move(data)), std::runtime_error);
 }
 
 } // namespace

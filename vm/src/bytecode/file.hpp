@@ -56,6 +56,8 @@ class File {
 
     std::pair<std::size_t, std::size_t> symbol_offsets(std::size_t index) const;
 
+    void validate_code() const;
+
   private:
     std::vector<std::byte> data_;
 
