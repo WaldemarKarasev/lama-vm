@@ -1,0 +1,5 @@
+fun add (x, y) {
+    x + y
+}
+
+write (add (10, 20))
