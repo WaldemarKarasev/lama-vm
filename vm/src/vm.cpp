@@ -1,9 +1,11 @@
+#include <atomic>
 #include <filesystem>
+#include <format>
+#include <functional>
 #include <lvm/vm.hpp>
+#include <ranges>
 #include <runtime_common.h>
 #include <stdexcept>
-#include <format>
-#include <ranges>
 
 #include "bindings/runtime.hpp"
 #include "bytecode/decoder.hpp"
@@ -21,7 +23,7 @@ int root = BOX(0);
 
 namespace lvm {
 
-void VirtualMachine::run(const std::filesystem::path& path) {
+void VirtualMachine::run(const std::filesystem::path &path) {
     using enum bytecode::Opcode;
 
     auto file = bytecode::File::load(path);
@@ -30,11 +32,8 @@ void VirtualMachine::run(const std::filesystem::path& path) {
 
     auto symbols = file.public_symbols();
 
-    auto main = std::ranges::find(
-        symbols,
-        "main",
-        &bytecode::PublicSymbol::name
-    );
+    auto main =
+        std::ranges::find(symbols, "main", &bytecode::PublicSymbol::name);
 
     if (main == symbols.end()) {
         throw std::runtime_error("Missing \"main\" symbol");
@@ -57,18 +56,19 @@ void VirtualMachine::run(const std::filesystem::path& path) {
 
     auto top = [&]() {
         if (stack.empty()) {
-            throw std::runtime_error(std::format("Stack underflow at 0x{:08x}", ip));
+            throw std::runtime_error(
+                std::format("Stack underflow at 0x{:08x}", ip));
         }
 
         return stack.back();
     };
 
-
     auto pop_int = [&]() {
         auto value = top();
 
         if (not UNBOXED(value)) {
-            throw std::runtime_error(std::format("Expected BOXED integer at 0x{:08x}", ip));
+            throw std::runtime_error(
+                std::format("Expected BOXED integer at 0x{:08x}", ip));
         }
 
         stack.pop_back();
@@ -76,18 +76,178 @@ void VirtualMachine::run(const std::filesystem::path& path) {
         return value;
     };
 
+    auto binary_op = [&](auto op) {
+        const int64_t rhs = UNBOX(pop_int());
+        const int64_t lhs = UNBOX(pop_int());
+
+        stack.push_back(BOX(op(lhs, rhs)));
+    };
+
+    auto check_divisor = [&](std::int64_t rhs) {
+        if (rhs == 0) {
+            throw std::runtime_error(
+                std::format("Zero divisor at 0x{:08x}", ip));
+        }
+    };
+
     while (auto inst = decoder.decode(ip)) {
         auto next = inst->next_offset;
         auto a = inst->first;
 
         switch (inst->info.opcode) {
-
-        case Line:
+        // Binary operations
+        case Add:
+            binary_op(std::plus{});
             break;
-        
+
+        case Sub:
+            binary_op(std::minus{});
+            break;
+
+        case Mul:
+            binary_op(std::multiplies{});
+            break;
+
+        case Div:
+            binary_op([&](auto lhs, auto rhs) {
+                check_divisor(rhs);
+                return lhs / rhs;
+            });
+            break;
+
+        case Mod:
+            binary_op([&](auto lhs, auto rhs) {
+                check_divisor(rhs);
+                return lhs % rhs;
+            });
+            break;
+
+        case Lt:
+            binary_op(std::less{});
+            break;
+
+        case Le:
+            binary_op(std::less_equal{});
+            break;
+
+        case Gt:
+            binary_op(std::greater{});
+            break;
+
+        case Ge:
+            binary_op(std::greater_equal{});
+            break;
+
+        case Eq:
+            binary_op(std::equal_to{});
+            break;
+        case Ne:
+            binary_op(std::not_equal_to{});
+            break;
+
+        case And:
+            binary_op(std::logical_and<>{});
+            break;
+
+        case Or:
+            binary_op(std::logical_or<>{});
+            break;
+
+        // Constants and stack operations
         case Const:
             stack.push_back(BOX(a));
             break;
+
+        // case String: break;
+        // case Sexp: break;
+        // case Sti: break;
+        // case Sta: break;
+        case Jmp:
+            next = a;
+            break;
+
+        case End:
+            return;
+        // case Ret: break;
+        case Drop:
+            (void)top();
+            stack.pop_back();
+            break;
+
+        case Dup:
+            stack.push_back(top());
+            break;
+
+        case Swap:
+            if (stack.size() < 2) {
+                throw std::runtime_error(
+                    std::format("Stack underflow at 0x{:08x}", ip));
+            }
+            std::swap(stack.back(), stack[stack.size() - 2]);
+            break;
+            // case Elem: break;
+
+            // Load variable
+
+        case LdGlobal:
+            stack.push_back(globals.at(a));
+            break;
+            // LVM_OP(LdLocal,   0x21, "LD", Local)
+            // LVM_OP(LdArg,     0x22, "LD", Argument)
+            // LVM_OP(LdCapture, 0x23, "LD", Capture)
+
+            // Load variable address
+
+            // LVM_OP(LdaGlobal,  0x30, "LDA", Global)
+            // LVM_OP(LdaLocal,   0x31, "LDA", Local)
+            // LVM_OP(LdaArg,     0x32, "LDA", Argument)
+            // LVM_OP(LdaCapture, 0x33, "LDA", Capture)
+
+            // Store variable
+
+        case StGlobal:
+            globals.at(a) = top();
+            break;
+        // LVM_OP(StLocal,   0x41, "ST", Local)
+        // LVM_OP(StArg,     0x42, "ST", Argument)
+        // LVM_OP(StCapture, 0x43, "ST", Capture)
+
+        // Control flow and functions
+
+        // LVM_OP(CjmpZ,   0x50, "CJMPz",   Target)
+        case CjmpZ:
+            if (UNBOX(pop_int()) == 0) {
+                next = a;
+            }
+            break;
+
+        case CjmpNz:
+            if (UNBOX(pop_int()) != 0) {
+                next = a;
+            }
+            break;
+        // LVM_OP(Begin,   0x52, "BEGIN",   Frame)
+        // LVM_OP(CBegin,  0x53, "CBEGIN",  Frame)
+        // LVM_OP(Closure, 0x54, "CLOSURE", Closure)
+        // LVM_OP(CallC,   0x55, "CALLC",   Count)
+        // LVM_OP(Call,    0x56, "CALL",    TargetAndCount)
+        // LVM_OP(Tag,     0x57, "TAG",     StringAndCount)
+        // LVM_OP(Array,   0x58, "ARRAY",   Count)
+        // LVM_OP(Fail,    0x59, "FAIL",    Location)
+        case Line:
+            break;
+
+            // Pattern matching
+
+            // LVM_OP(PattStrCmp,  0x60, "PATT =str",    None)
+            // LVM_OP(PattString,  0x61, "PATT #string", None)
+            // LVM_OP(PattArray,   0x62, "PATT #array",  None)
+            // LVM_OP(PattSexp,    0x63, "PATT #sexp",   None)
+            // LVM_OP(PattBoxed,   0x64, "PATT #ref",    None)
+            // LVM_OP(PattUnboxed, 0x65, "PATT #val",    None)
+            // LVM_OP(PattClosure, 0x66, "PATT #fun",    None)
+
+            // Std functions
 
         case Read:
             stack.push_back(Lread());
@@ -96,52 +256,20 @@ void VirtualMachine::run(const std::filesystem::path& path) {
         case Write:
             stack.push_back(Lwrite(pop_int()));
             break;
+            // LVM_OP(Length,    0x72, "CALL Llength", None)
+            // LVM_OP(ToString,  0x73, "CALL Lstring", None)
+            // LVM_OP(MakeArray, 0x74, "CALL Barray",  Count)
 
-        case StGlobal:
-            globals.at(a) = top();
-            break;
-
-        case LdGlobal:
-            stack.push_back(globals.at(a));
-            break;
-
-        case Drop:
-            (void)top();
-            stack.pop_back();
-            break;
-
-        case Gt: {
-            auto rhs = UNBOX(pop_int());
-            auto lhs = UNBOX(pop_int());
-
-            stack.push_back(BOX(lhs > rhs));
-
-            break;
-        }
-
-        case CjmpZ:
-            if (UNBOX(pop_int()) == 0) {
-                next = a;
-            }
-            break;
-        
-        case Jmp:
-            next = a;
-            break;
-
-        case End:
-            return;
-        
         default:
-            throw std::runtime_error(std::format(
-                "Unsupported instruction {} at 0x{:08x}",
-                inst->info.mnemonic, ip));
+            throw std::runtime_error(
+                std::format("Unsupported instruction {} at 0x{:08x}",
+                            inst->info.mnemonic, ip));
         }
 
         ip = next;
     }
 
     throw std::runtime_error("Reached end marker without END");
-}   
+}
 
 } // namespace lvm
