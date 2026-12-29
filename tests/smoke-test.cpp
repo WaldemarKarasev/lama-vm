@@ -3,7 +3,7 @@
 int main() {
     lvm::VirtualMachine vm;
 
-    vm.run();
+    // vm.run();
 
     return 0;
 }
