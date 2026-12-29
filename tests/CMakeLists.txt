@@ -40,21 +40,52 @@ gtest_discover_tests(unit-tests
     PROPERTIES LABELS "unit"
 )
 
+# VM examples
 
-# smoke-test
-
-add_executable(smoke-test
-    smoke-test.cpp
+file(GLOB EXAMPLE_BYTECODE CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/examples/*/*.bc"
 )
 
-target_link_libraries(smoke-test PRIVATE lvm::core)
+foreach(bytecode IN LISTS EXAMPLE_BYTECODE)
+    get_filename_component(example_dir "${bytecode}" DIRECTORY)
+    get_filename_component(program "${bytecode}" NAME_WE)
 
-add_test(
-    NAME smoke-test
-    COMMAND smoke-test
-)
+    file(GLOB expected_files CONFIGURE_DEPENDS
+        "${example_dir}/*.expected"
+    )
 
-set_tests_properties(smoke-test PROPERTIES
-    PASS_REGULAR_EXPRESSION "42"
-    LABELS "smoke"
-)
+    if(NOT expected_files)
+        message(FATAL_ERROR "Missing expected output for ${program}")
+    endif()
+
+    foreach(expected IN LISTS expected_files)
+        get_filename_component(test_case "${expected}" NAME_WE)
+
+        set(input "${example_dir}/${test_case}.input")
+
+        if(NOT EXISTS "${input}")
+            set(input "/dev/null")
+        endif()
+
+        set(test_name "Example.${program}")
+
+        if(NOT "${test_case}" STREQUAL "${program}")
+            string(APPEND test_name ".${test_case}")
+        endif()
+
+        add_test(
+            NAME "${test_name}"
+            COMMAND bash
+                "${CMAKE_CURRENT_SOURCE_DIR}/run-example.sh"
+                $<TARGET_FILE:lama-vm>
+                "${bytecode}"
+                "${input}"
+                "${expected}"
+        )
+
+        set_tests_properties("${test_name}" PROPERTIES
+            LABELS "example"
+            TIMEOUT 5
+        )
+    endforeach()
+endforeach()
