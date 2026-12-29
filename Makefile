@@ -77,6 +77,15 @@ test-regression-full: build-vm build-lamac
 	BUILD_DIR="$(BUILD_DIR)" bash scripts/run-regression.sh full
 
 
+
+# VM Benchmark
+
+.PHONY: run-benchmark
+
+run-benchmark: MODE = Release
+run-benchmark: build-vm build-lamac
+	BUILD_DIR="$(BUILD_DIR)" bash scripts/run-benchmark.sh
+
 # Formatter
 
 .PHONY: format format-check
