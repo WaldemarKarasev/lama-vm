@@ -47,7 +47,6 @@ build-byterun: build-runtime
 build-lama: build-lamac build-byterun
 
 
-
 # VM
 
 configure:
@@ -65,14 +64,17 @@ build-vm: build-runtime configure
 
 .PHONY: test test-vm test-regression
 
-test: test-vm test-regression
+test:
+	$(MAKE) --keep-going test-vm test-regression
 
 test-vm: build-vm
 	ctest --test-dir $(BUILD_DIR) --output-on-failure --no-tests=error
 
 test-regression: build-vm build-lamac
-	@echo "TODO: Add regression tests"
+	BUILD_DIR="$(BUILD_DIR)" bash scripts/run-regression.sh partial
 
+test-regression-full: build-vm build-lamac
+	BUILD_DIR="$(BUILD_DIR)" bash scripts/run-regression.sh full
 
 
 # Formatter
