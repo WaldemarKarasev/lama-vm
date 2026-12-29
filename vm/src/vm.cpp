@@ -6,6 +6,7 @@
 #include <ranges>
 #include <runtime_common.h>
 #include <stdexcept>
+#include <vector>
 
 #include "bindings/runtime.hpp"
 #include "bytecode/decoder.hpp"
@@ -51,11 +52,44 @@ void VirtualMachine::run(const std::filesystem::path &path) {
 
     using Value = int;
 
+    struct Frame {
+        std::size_t args;
+        std::size_t locals;
+        std::size_t operands;
+        std::size_t return_ip;
+    };
+
     std::vector<Value> globals(file.global_area_size(), BOX(0));
-    std::vector<Value> stack;
+    std::vector<Value> stack(entry->first, 0);
+    std::vector<Frame> frames;
+
+    auto enter = [&](const bytecode::Instruction &begin,
+                     std::size_t return_ip) {
+        const auto argc = static_cast<std::size_t>(begin.first);
+        const auto count = static_cast<std::size_t>(begin.second);
+
+        const auto locals = stack.size();
+
+        if (count > stack.max_size() - locals) {
+            throw std::runtime_error("Frame too large");
+        }
+
+        stack.resize(locals + count, 0);
+
+        frames.push_back({
+            locals - argc,
+            locals,
+            stack.size(),
+            return_ip,
+        });
+    };
+
+    enter(*entry, 0);
+
+    auto depth = [&] { return stack.size() - frames.back().operands; };
 
     auto top = [&]() {
-        if (stack.empty()) {
+        if (depth() == 0) {
             throw std::runtime_error(
                 std::format("Stack underflow at 0x{:08x}", ip));
         }
@@ -88,6 +122,20 @@ void VirtualMachine::run(const std::filesystem::path &path) {
             throw std::runtime_error(
                 std::format("Zero divisor at 0x{:08x}", ip));
         }
+    };
+
+    auto slot = [&](std::size_t index, bool arg) -> Value & {
+        const auto &f = frames.back();
+
+        const auto start = arg ? f.args : f.locals;
+        const auto end = arg ? f.locals : f.operands;
+
+        if (index >= end - start) {
+            throw std::runtime_error(
+                std::format("Invalid frame index at 0x{:08x}", ip));
+        }
+
+        return stack[start + index];
     };
 
     while (auto inst = decoder.decode(ip)) {
@@ -167,8 +215,23 @@ void VirtualMachine::run(const std::filesystem::path &path) {
             break;
 
         case End:
-            return;
-        // case Ret: break;
+        case Ret: {
+            if (frames.size() == 1) {
+                return;
+            }
+
+            const auto result = top();
+            const auto frame = frames.back();
+
+            frames.pop_back();
+
+            stack.resize(frame.args);
+            stack.push_back(result);
+
+            next = frame.return_ip;
+            break;
+        }
+
         case Drop:
             (void)top();
             stack.pop_back();
@@ -179,10 +242,11 @@ void VirtualMachine::run(const std::filesystem::path &path) {
             break;
 
         case Swap:
-            if (stack.size() < 2) {
+            if (depth() < 2) {
                 throw std::runtime_error(
                     std::format("Stack underflow at 0x{:08x}", ip));
             }
+
             std::swap(stack.back(), stack[stack.size() - 2]);
             break;
             // case Elem: break;
@@ -192,8 +256,11 @@ void VirtualMachine::run(const std::filesystem::path &path) {
         case LdGlobal:
             stack.push_back(globals.at(a));
             break;
-            // LVM_OP(LdLocal,   0x21, "LD", Local)
-            // LVM_OP(LdArg,     0x22, "LD", Argument)
+        case LdLocal:
+        case LdArg:
+            stack.push_back(slot(a, inst->info.opcode == LdArg));
+            break;
+
             // LVM_OP(LdCapture, 0x23, "LD", Capture)
 
             // Load variable address
@@ -208,8 +275,11 @@ void VirtualMachine::run(const std::filesystem::path &path) {
         case StGlobal:
             globals.at(a) = top();
             break;
-        // LVM_OP(StLocal,   0x41, "ST", Local)
-        // LVM_OP(StArg,     0x42, "ST", Argument)
+
+        case StLocal:
+        case StArg:
+            slot(a, inst->info.opcode == StArg) = top();
+            break;
         // LVM_OP(StCapture, 0x43, "ST", Capture)
 
         // Control flow and functions
@@ -230,7 +300,21 @@ void VirtualMachine::run(const std::filesystem::path &path) {
         // LVM_OP(CBegin,  0x53, "CBEGIN",  Frame)
         // LVM_OP(Closure, 0x54, "CLOSURE", Closure)
         // LVM_OP(CallC,   0x55, "CALLC",   Count)
-        // LVM_OP(Call,    0x56, "CALL",    TargetAndCount)
+        case Call: {
+            auto begin = decoder.decode(a);
+
+            if (!begin || begin->info.opcode != Begin ||
+                begin->first != inst->second ||
+                depth() < static_cast<std::size_t>(inst->second)) {
+                throw std::runtime_error(
+                    std::format("Invalid CALL at 0x{:08x}", ip));
+            }
+
+            enter(*begin, next);
+
+            next = begin->next_offset;
+            break;
+        }
         // LVM_OP(Tag,     0x57, "TAG",     StringAndCount)
         // LVM_OP(Array,   0x58, "ARRAY",   Count)
         // LVM_OP(Fail,    0x59, "FAIL",    Location)
