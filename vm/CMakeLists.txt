@@ -1,4 +1,5 @@
 add_library(lvm-core STATIC 
+    src/lama_std.cpp
     src/vm.cpp
     src/disassembler.cpp
     src/bytecode/file.cpp

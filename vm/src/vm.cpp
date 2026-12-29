@@ -13,6 +13,9 @@
 #include "bytecode/file.hpp"
 #include "bytecode/opcode.hpp"
 
+#include "lama_value.hpp"
+#include "lama_std.hpp"
+
 static_assert(sizeof(void *) == 4, "Lama 1.20 requires a 32-bit arch!");
 
 namespace {
@@ -50,7 +53,7 @@ void VirtualMachine::run(const std::filesystem::path &path) {
 
     ip = entry->next_offset;
 
-    using Value = int;
+    using Value = LamaValue;
 
     struct Frame {
         std::size_t args;
@@ -59,8 +62,8 @@ void VirtualMachine::run(const std::filesystem::path &path) {
         std::size_t return_ip;
     };
 
-    std::vector<Value> globals(file.global_area_size(), BOX(0));
-    std::vector<Value> stack(entry->first, 0);
+    std::vector<Value> globals(file.global_area_size(), LamaValue{0});
+    std::vector<Value> stack(entry->first, LamaValue{0});
     std::vector<Frame> frames;
 
     auto enter = [&](const bytecode::Instruction &begin,
@@ -74,7 +77,7 @@ void VirtualMachine::run(const std::filesystem::path &path) {
             throw std::runtime_error("Frame too large");
         }
 
-        stack.resize(locals + count, 0);
+        stack.resize(locals + count, LamaValue{0});
 
         frames.push_back({
             locals - argc,
@@ -100,7 +103,7 @@ void VirtualMachine::run(const std::filesystem::path &path) {
     auto pop_int = [&]() {
         auto value = top();
 
-        if (not UNBOXED(value)) {
+        if (not value.is_int()) {
             throw std::runtime_error(
                 std::format("Expected BOXED integer at 0x{:08x}", ip));
         }
@@ -111,10 +114,10 @@ void VirtualMachine::run(const std::filesystem::path &path) {
     };
 
     auto binary_op = [&](auto op) {
-        const int64_t rhs = UNBOX(pop_int());
-        const int64_t lhs = UNBOX(pop_int());
+        const int64_t rhs = static_cast<int64_t>(pop_int());
+        const int64_t lhs = static_cast<int64_t>(pop_int());
 
-        stack.push_back(BOX(op(lhs, rhs)));
+        stack.push_back(LamaValue{op(lhs, rhs)});
     };
 
     auto check_divisor = [&](std::int64_t rhs) {
@@ -203,7 +206,7 @@ void VirtualMachine::run(const std::filesystem::path &path) {
 
         // Constants and stack operations
         case Const:
-            stack.push_back(BOX(a));
+            stack.push_back(LamaValue{a});
             break;
 
         // case String: break;
@@ -286,13 +289,13 @@ void VirtualMachine::run(const std::filesystem::path &path) {
 
         // LVM_OP(CjmpZ,   0x50, "CJMPz",   Target)
         case CjmpZ:
-            if (UNBOX(pop_int()) == 0) {
+            if (static_cast<int64_t>(pop_int()) == 0) {
                 next = a;
             }
             break;
 
         case CjmpNz:
-            if (UNBOX(pop_int()) != 0) {
+            if (static_cast<int64_t>(pop_int()) != 0) {
                 next = a;
             }
             break;
@@ -334,11 +337,11 @@ void VirtualMachine::run(const std::filesystem::path &path) {
             // Std functions
 
         case Read:
-            stack.push_back(Lread());
+            stack.push_back(LamaStd::read());
             break;
 
         case Write:
-            stack.push_back(Lwrite(pop_int()));
+            stack.push_back(LamaStd::write(pop_int()));
             break;
             // LVM_OP(Length,    0x72, "CALL Llength", None)
             // LVM_OP(ToString,  0x73, "CALL Lstring", None)
