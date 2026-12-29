@@ -13,8 +13,9 @@
 #include "bytecode/file.hpp"
 #include "bytecode/opcode.hpp"
 
-#include "lama_value.hpp"
+#include "gc.hpp"
 #include "lama_std.hpp"
+#include "lama_value.hpp"
 
 static_assert(sizeof(void *) == 4, "Lama 1.20 requires a 32-bit arch!");
 
@@ -53,6 +54,8 @@ void VirtualMachine::run(const std::filesystem::path &path) {
 
     ip = entry->next_offset;
 
+    GarbageCollector gc;
+
     using Value = LamaValue;
 
     struct Frame {
@@ -62,8 +65,10 @@ void VirtualMachine::run(const std::filesystem::path &path) {
         std::size_t return_ip;
     };
 
-    std::vector<Value> globals(file.global_area_size(), LamaValue{0});
-    std::vector<Value> stack(entry->first, LamaValue{0});
+    constexpr std::size_t globals_begin = 1;
+    std::vector<Value> stack(globals_begin + file.global_area_size(), Value{0});
+    stack.resize(stack.size() + entry->first, Value{0});
+
     std::vector<Frame> frames;
 
     auto enter = [&](const bytecode::Instruction &begin,
@@ -108,6 +113,13 @@ void VirtualMachine::run(const std::filesystem::path &path) {
                 std::format("Expected BOXED integer at 0x{:08x}", ip));
         }
 
+        stack.pop_back();
+
+        return value;
+    };
+
+    auto pop = [&]() {
+        auto value = top();
         stack.pop_back();
 
         return value;
@@ -209,7 +221,19 @@ void VirtualMachine::run(const std::filesystem::path &path) {
             stack.push_back(LamaValue{a});
             break;
 
-        // case String: break;
+        case String: {
+            auto value = file.string_at(a);
+
+            Value result;
+
+            {
+                GcRoots roots{stack};
+                result = LamaStd::make_string(value);
+            }
+
+            stack.push_back(result);
+            break;
+        }
         // case Sexp: break;
         // case Sti: break;
         // case Sta: break;
@@ -236,8 +260,7 @@ void VirtualMachine::run(const std::filesystem::path &path) {
         }
 
         case Drop:
-            (void)top();
-            stack.pop_back();
+            (void)pop();
             break;
 
         case Dup:
@@ -252,13 +275,21 @@ void VirtualMachine::run(const std::filesystem::path &path) {
 
             std::swap(stack.back(), stack[stack.size() - 2]);
             break;
-            // case Elem: break;
+
+        case Elem: {
+            auto index = pop_int();
+            auto object = pop();
+
+            stack.push_back(LamaStd::elem(object, index));
+            break;
+        }
 
             // Load variable
 
         case LdGlobal:
-            stack.push_back(globals.at(a));
+            stack.push_back(stack.at(globals_begin + a));
             break;
+
         case LdLocal:
         case LdArg:
             stack.push_back(slot(a, inst->info.opcode == LdArg));
@@ -276,7 +307,7 @@ void VirtualMachine::run(const std::filesystem::path &path) {
             // Store variable
 
         case StGlobal:
-            globals.at(a) = top();
+            stack.at(globals_begin + a) = top();
             break;
 
         case StLocal:
@@ -343,7 +374,10 @@ void VirtualMachine::run(const std::filesystem::path &path) {
         case Write:
             stack.push_back(LamaStd::write(pop_int()));
             break;
-            // LVM_OP(Length,    0x72, "CALL Llength", None)
+
+        case Length:
+            stack.push_back(LamaStd::length(pop()));
+            break;
             // LVM_OP(ToString,  0x73, "CALL Lstring", None)
             // LVM_OP(MakeArray, 0x74, "CALL Barray",  Count)
 

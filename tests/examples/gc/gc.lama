@@ -1,0 +1,9 @@
+var s = "ABC", i = 0, tmp;
+
+while i < 1000000 do
+    tmp := "temporary string";
+    i := i + 1
+od;
+
+write (length (s));
+write (s[0])
