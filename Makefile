@@ -1,11 +1,11 @@
 MODE ?= Debug
 BUILD_TESTING = ON
 
-CXX = clang++-20
+CXX = g++
 CC = gcc
 FORMAT = clang-format-20
 
-BUILD_DIR := build
+BUILD_DIR ?= build
 
 LAMA_DIR := $(CURDIR)/third_party/Lama
 RUNTIME_DIR := $(LAMA_DIR)/runtime
@@ -108,3 +108,30 @@ clean:
 	rm -rf build
 	make -C third_party/Lama/runtime clean
 	make -C third_party/Lama/byterun clean
+
+
+
+# Docker
+
+DOCKER_IMAGE := lama-vm:dev
+DOCKER_CONTAINER := lama-vm-dev
+
+DOCKER_RUN = docker run --rm \
+	--name $(DOCKER_CONTAINER) \
+    --user $(shell id -u):$(shell id -g) \
+    -v "$(CURDIR):/workspace"
+
+.PHONY: docker-build docker-shell docker-run
+
+docker-build:
+	docker build -t $(DOCKER_IMAGE) - < Dockerfile
+# 	docker build --progress=plain -t $(DOCKER_IMAGE) - < Dockerfile
+
+docker-shell:
+	$(DOCKER_RUN) -it $(DOCKER_IMAGE)
+
+docker-run:
+	$(DOCKER_RUN) $(DOCKER_IMAGE) $(CMD)
+
+docker-stop:
+	docker stop $(DOCKER_CONTAINER)

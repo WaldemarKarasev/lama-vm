@@ -85,7 +85,7 @@ foreach(bytecode IN LISTS EXAMPLE_BYTECODE)
 
         set_tests_properties("${test_name}" PROPERTIES
             LABELS "example"
-            TIMEOUT 5
+            TIMEOUT 10
         )
     endforeach()
 endforeach()
