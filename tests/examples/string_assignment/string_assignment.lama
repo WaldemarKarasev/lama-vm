@@ -1,0 +1,7 @@
+var s = "ABC";
+
+s[1] := 90;
+
+write (s[0]);
+write (s[1]);
+write (s[2])

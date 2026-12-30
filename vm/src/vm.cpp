@@ -67,11 +67,18 @@ void VirtualMachine::run(const std::filesystem::path &path) {
         bool has_closure;
     };
 
+    struct Address {
+        bytecode::Opcode kind;
+        std::size_t index;
+        std::size_t position;
+    };
+
     constexpr std::size_t globals_begin = 1;
     std::vector<Value> stack(globals_begin + file.global_area_size(), Value{0});
     stack.resize(stack.size() + entry->first, Value{0});
 
     std::vector<Frame> frames;
+    std::vector<Address> addresses;
 
     auto enter = [&](const bytecode::Instruction &begin, std::size_t return_ip,
                      bool has_closure = false) {
@@ -108,7 +115,21 @@ void VirtualMachine::run(const std::filesystem::path &path) {
         return stack[frame.args - 1];
     };
 
-    auto depth = [&] { return stack.size() - frames.back().operands; };
+    auto depth = [&] {
+        auto begin = frames.back().operands;
+
+        if (!addresses.empty()) {
+            begin = std::max(begin, addresses.back().position + 1);
+        }
+
+        return stack.size() - begin;
+    };
+
+    auto has_address = [&]() {
+        return !addresses.empty() &&
+               addresses.back().position >= frames.back().operands &&
+               addresses.back().position + 1 == stack.size();
+    };
 
     auto top = [&]() {
         if (depth() == 0) {
@@ -165,6 +186,39 @@ void VirtualMachine::run(const std::filesystem::path &path) {
         }
 
         return stack[start + index];
+    };
+
+    auto store_indirect = [&](Value value) {
+        if (!has_address()) {
+            throw std::runtime_error(
+                std::format("Expected address at 0x{:08x}", ip));
+        }
+
+        const auto address = addresses.back();
+
+        addresses.pop_back();
+        stack.pop_back();
+
+        switch (address.kind) {
+        case LdaGlobal:
+            stack.at(globals_begin + address.index) = value;
+            break;
+
+        case LdaLocal:
+            slot(address.index, false) = value;
+            break;
+
+        case LdaArg:
+            slot(address.index, true) = value;
+            break;
+
+        case LdaCapture:
+            LamaStd::set_capture(current_closure(), address.index, value);
+            break;
+
+        default:
+            throw std::runtime_error("Invalid address kind");
+        }
     };
 
     auto allocate = [&](std::size_t count, auto make) {
@@ -237,9 +291,23 @@ void VirtualMachine::run(const std::filesystem::path &path) {
             binary_op(std::greater_equal{});
             break;
 
-        case Eq:
-            binary_op(std::equal_to{});
+        case Eq: {
+            const auto rhs = pop();
+            const auto lhs = pop();
+
+            if (lhs.is_int() && rhs.is_int()) {
+                stack.emplace_back(static_cast<std::int64_t>(lhs) ==
+                                   static_cast<std::int64_t>(rhs));
+            } else if (lhs.is_int() || rhs.is_int()) {
+                stack.emplace_back(0);
+            } else {
+                throw std::runtime_error(
+                    std::format("Invalid equality operands at 0x{:08x}", ip));
+            }
+
             break;
+        }
+
         case Ne:
             binary_op(std::not_equal_to{});
             break;
@@ -269,14 +337,44 @@ void VirtualMachine::run(const std::filesystem::path &path) {
                 return LamaStd::make_sexp(file.string_at(a), fields);
             });
             break;
-        // case Sti: break;
-        // case Sta: break;
+
+        case Sti: {
+            const auto value = pop();
+
+            store_indirect(value);
+
+            stack.push_back(value);
+            break;
+        }
+
+        case Sta: {
+            const auto value = pop();
+
+            if (has_address()) {
+                store_indirect(value);
+            } else {
+                const auto index = pop_int();
+                const auto object = pop();
+
+                LamaStd::set_elem(object, index, value);
+            }
+
+            stack.push_back(value);
+            break;
+        }
+
         case Jmp:
             next = a;
             break;
 
         case End:
         case Ret: {
+            if (!addresses.empty() &&
+                addresses.back().position >= frames.back().operands) {
+                throw std::runtime_error(
+                    std::format("Unused address at 0x{:08x}", ip));
+            }
+
             if (frames.size() == 1) {
                 return;
             }
@@ -335,10 +433,19 @@ void VirtualMachine::run(const std::filesystem::path &path) {
 
             // Load variable address
 
-            // LVM_OP(LdaGlobal,  0x30, "LDA", Global)
-            // LVM_OP(LdaLocal,   0x31, "LDA", Local)
-            // LVM_OP(LdaArg,     0x32, "LDA", Argument)
-            // LVM_OP(LdaCapture, 0x33, "LDA", Capture)
+        case LdaGlobal:
+        case LdaLocal:
+        case LdaArg:
+        case LdaCapture: {
+            addresses.push_back({
+                inst->info.opcode,
+                static_cast<std::size_t>(a),
+                stack.size(),
+            });
+
+            stack.emplace_back(0);
+            break;
+        }
 
             // Store variable
 
@@ -464,19 +571,49 @@ void VirtualMachine::run(const std::filesystem::path &path) {
         case Array:
             stack.push_back(LamaStd::match_array(pop(), a));
             break;
-        // LVM_OP(Fail,    0x59, "FAIL",    Location)
+
+        case Fail:
+            throw std::runtime_error(
+                std::format("Pattern matching failed at {}:{} "
+                            "(bytecode offset 0x{:08x})",
+                            a, inst->second, ip));
+
         case Line:
             break;
 
             // Pattern matching
 
-            // LVM_OP(PattStrCmp,  0x60, "PATT =str",    None)
-            // LVM_OP(PattString,  0x61, "PATT #string", None)
-            // LVM_OP(PattArray,   0x62, "PATT #array",  None)
-            // LVM_OP(PattSexp,    0x63, "PATT #sexp",   None)
-            // LVM_OP(PattBoxed,   0x64, "PATT #ref",    None)
-            // LVM_OP(PattUnboxed, 0x65, "PATT #val",    None)
-            // LVM_OP(PattClosure, 0x66, "PATT #fun",    None)
+        case PattStrCmp: {
+            const auto rhs = pop();
+            const auto lhs = pop();
+
+            stack.emplace_back(LamaStd::string_equal(lhs, rhs));
+            break;
+        }
+
+        case PattString:
+            stack.emplace_back(pop().is_string());
+            break;
+
+        case PattArray:
+            stack.emplace_back(pop().is_array());
+            break;
+
+        case PattSexp:
+            stack.emplace_back(pop().is_sexp());
+            break;
+
+        case PattBoxed:
+            stack.emplace_back(!pop().is_int());
+            break;
+
+        case PattUnboxed:
+            stack.emplace_back(pop().is_int());
+            break;
+
+        case PattClosure:
+            stack.emplace_back(pop().is_closure());
+            break;
 
             // Std functions
 

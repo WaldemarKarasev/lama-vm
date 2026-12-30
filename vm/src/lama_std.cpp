@@ -196,4 +196,46 @@ void LamaStd::set_capture(LamaValue value, std::size_t index,
     words[index + 1] = captured.raw_;
 }
 
+void LamaStd::set_elem(LamaValue object, LamaValue index, LamaValue value) {
+
+    const auto i = static_cast<std::int64_t>(index);
+    const auto size = static_cast<std::int64_t>(length(object));
+
+    if (i < 0 || i >= size) {
+        throw std::runtime_error("Element index out of bounds");
+    }
+
+    auto *ptr = reinterpret_cast<void *>(object.raw_);
+    const auto tag = TAG(TO_DATA(ptr)->data_header);
+
+    switch (tag) {
+    case STRING_TAG:
+        if (!value.is_int()) {
+            throw std::runtime_error("Expected integer in string assignment");
+        }
+        break;
+
+    case ARRAY_TAG:
+    case SEXP_TAG:
+        break;
+
+    default:
+        throw std::runtime_error("Cannot modify object");
+    }
+
+    Bsta(reinterpret_cast<void *>(value.raw_), index.raw_, ptr);
+}
+
+bool LamaStd::string_equal(LamaValue lhs, LamaValue rhs) {
+
+    if (!lhs.is_string() || !rhs.is_string()) {
+        return false;
+    }
+
+    auto *left = reinterpret_cast<const char *>(lhs.raw_);
+    auto *right = reinterpret_cast<const char *>(rhs.raw_);
+
+    return std::strcmp(left, right) == 0;
+}
+
 } // namespace lvm

@@ -51,6 +51,11 @@ class LamaStd {
     static void set_capture(LamaValue value, std::size_t index,
                             LamaValue captured);
 
+    static void set_elem(LamaValue object, LamaValue index, LamaValue value);
+
+    [[nodiscard]]
+    static bool string_equal(LamaValue lhs, LamaValue rhs);
+
   private:
     static std::span<int> closure_words(LamaValue value);
 };

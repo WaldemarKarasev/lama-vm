@@ -28,7 +28,38 @@ class LamaValue {
         return UNBOX(raw_);
     }
 
+    [[nodiscard]]
+    bool is_string() const noexcept {
+        return has_tag(STRING_TAG);
+    }
+
+    [[nodiscard]]
+    bool is_array() const noexcept {
+        return has_tag(ARRAY_TAG);
+    }
+
+    [[nodiscard]]
+    bool is_sexp() const noexcept {
+        return has_tag(SEXP_TAG);
+    }
+
+    [[nodiscard]]
+    bool is_closure() const noexcept {
+        return has_tag(CLOSURE_TAG);
+    }
+
   private:
+    [[nodiscard]]
+    bool has_tag(int tag) const noexcept {
+        if (is_int() || raw_ == 0) {
+            return false;
+        }
+
+        auto *ptr = reinterpret_cast<void *>(raw_);
+
+        return TAG(TO_DATA(ptr)->data_header) == tag;
+    }
+
     friend class LamaStd;
 
     static constexpr LamaValue from_raw(int raw) noexcept {
