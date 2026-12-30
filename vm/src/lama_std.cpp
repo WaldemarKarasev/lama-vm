@@ -66,6 +66,10 @@ LamaValue LamaStd::elem(LamaValue object, LamaValue index) {
 
     auto *ptr = reinterpret_cast<void *>(object.raw_);
 
+    if (TAG(TO_DATA(ptr)->data_header) == CLOSURE_TAG) {
+        throw std::runtime_error("Cannot index closure");
+    }
+
     return LamaValue::from_raw(reinterpret_cast<int>(Belem(ptr, index.raw_)));
 }
 
@@ -129,6 +133,67 @@ LamaValue LamaStd::match_array(LamaValue value, int count) {
     auto *ptr = reinterpret_cast<void *>(value.raw_);
 
     return LamaValue::from_raw(Barray_patt(ptr, BOX(count)));
+}
+
+LamaValue LamaStd::make_closure(int entry,
+                                std::span<const LamaValue> captures) {
+
+    if (captures.size() >=
+        static_cast<std::size_t>(std::numeric_limits<int>::max() >> 3)) {
+        throw std::runtime_error("Closure too large");
+    }
+
+    auto *object = static_cast<data *>(
+        alloc_closure(static_cast<int>(captures.size()) + 1));
+
+    std::memcpy(object->contents, &entry, sizeof(entry));
+
+    if (!captures.empty()) {
+        std::memcpy(object->contents + sizeof(entry), captures.data(),
+                    captures.size_bytes());
+    }
+
+    return LamaValue::from_raw(reinterpret_cast<int>(object->contents));
+}
+
+std::span<int> LamaStd::closure_words(LamaValue value) {
+    if (value.is_int() || value.raw_ == 0) {
+        throw std::runtime_error("Expected closure");
+    }
+
+    auto *ptr = reinterpret_cast<int *>(value.raw_);
+    const auto header = TO_DATA(ptr)->data_header;
+
+    if (TAG(header) != CLOSURE_TAG || LEN(header) == 0) {
+        throw std::runtime_error("Expected closure");
+    }
+
+    return {ptr, LEN(header)};
+}
+
+int LamaStd::closure_entry(LamaValue value) { return closure_words(value)[0]; }
+
+LamaValue LamaStd::capture(LamaValue value, std::size_t index) {
+
+    auto words = closure_words(value);
+
+    if (index >= words.size() - 1) {
+        throw std::runtime_error("Invalid capture index");
+    }
+
+    return LamaValue::from_raw(words[index + 1]);
+}
+
+void LamaStd::set_capture(LamaValue value, std::size_t index,
+                          LamaValue captured) {
+
+    auto words = closure_words(value);
+
+    if (index >= words.size() - 1) {
+        throw std::runtime_error("Invalid capture index");
+    }
+
+    words[index + 1] = captured.raw_;
 }
 
 } // namespace lvm

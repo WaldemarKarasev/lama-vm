@@ -12,6 +12,7 @@
 #include "bytecode/decoder.hpp"
 #include "bytecode/file.hpp"
 #include "bytecode/opcode.hpp"
+#include "bytecode/reader.hpp"
 
 #include "gc.hpp"
 #include "lama_std.hpp"
@@ -63,6 +64,7 @@ void VirtualMachine::run(const std::filesystem::path &path) {
         std::size_t locals;
         std::size_t operands;
         std::size_t return_ip;
+        bool has_closure;
     };
 
     constexpr std::size_t globals_begin = 1;
@@ -71,8 +73,8 @@ void VirtualMachine::run(const std::filesystem::path &path) {
 
     std::vector<Frame> frames;
 
-    auto enter = [&](const bytecode::Instruction &begin,
-                     std::size_t return_ip) {
+    auto enter = [&](const bytecode::Instruction &begin, std::size_t return_ip,
+                     bool has_closure = false) {
         const auto argc = static_cast<std::size_t>(begin.first);
         const auto count = static_cast<std::size_t>(begin.second);
 
@@ -89,10 +91,22 @@ void VirtualMachine::run(const std::filesystem::path &path) {
             locals,
             stack.size(),
             return_ip,
+            has_closure,
         });
     };
 
     enter(*entry, 0);
+
+    auto current_closure = [&]() {
+        const auto &frame = frames.back();
+
+        if (!frame.has_closure) {
+            throw std::runtime_error(
+                std::format("Missing closure at 0x{:08x}", ip));
+        }
+
+        return stack[frame.args - 1];
+    };
 
     auto depth = [&] { return stack.size() - frames.back().operands; };
 
@@ -272,7 +286,7 @@ void VirtualMachine::run(const std::filesystem::path &path) {
 
             frames.pop_back();
 
-            stack.resize(frame.args);
+            stack.resize(frame.args - frame.has_closure);
             stack.push_back(result);
 
             next = frame.return_ip;
@@ -315,7 +329,9 @@ void VirtualMachine::run(const std::filesystem::path &path) {
             stack.push_back(slot(a, inst->info.opcode == LdArg));
             break;
 
-            // LVM_OP(LdCapture, 0x23, "LD", Capture)
+        case LdCapture:
+            stack.push_back(LamaStd::capture(current_closure(), a));
+            break;
 
             // Load variable address
 
@@ -334,7 +350,10 @@ void VirtualMachine::run(const std::filesystem::path &path) {
         case StArg:
             slot(a, inst->info.opcode == StArg) = top();
             break;
-        // LVM_OP(StCapture, 0x43, "ST", Capture)
+
+        case StCapture:
+            LamaStd::set_capture(current_closure(), a, top());
+            break;
 
         // Control flow and functions
 
@@ -352,8 +371,76 @@ void VirtualMachine::run(const std::filesystem::path &path) {
             break;
         // LVM_OP(Begin,   0x52, "BEGIN",   Frame)
         // LVM_OP(CBegin,  0x53, "CBEGIN",  Frame)
-        // LVM_OP(Closure, 0x54, "CLOSURE", Closure)
-        // LVM_OP(CallC,   0x55, "CALLC",   Count)
+        case Closure: {
+            auto begin = decoder.decode(a);
+
+            const auto expected = inst->second == 0 ? Begin : CBegin;
+
+            if (!begin || begin->info.opcode != expected) {
+                throw std::runtime_error(
+                    std::format("Invalid closure target at 0x{:08x}", ip));
+            }
+
+            bytecode::Reader reader{inst->captures};
+
+            while (!reader.empty()) {
+                const auto kind = reader.read_u8();
+                const auto index = reader.read_i32();
+
+                switch (kind) {
+                case 0:
+                    stack.push_back(stack.at(globals_begin + index));
+                    break;
+
+                case 1:
+                    stack.push_back(slot(index, false));
+                    break;
+
+                case 2:
+                    stack.push_back(slot(index, true));
+                    break;
+
+                case 3:
+                    stack.push_back(LamaStd::capture(current_closure(), index));
+                    break;
+
+                default:
+                    throw std::runtime_error("Invalid capture kind");
+                }
+            }
+
+            allocate(inst->second, [&](auto captures) {
+                return LamaStd::make_closure(a, captures);
+            });
+
+            break;
+        }
+
+        case CallC: {
+            const auto argc = static_cast<std::size_t>(a);
+
+            if (depth() <= argc) {
+                throw std::runtime_error(std::format(
+                    "Missing closure or arguments at 0x{:08x}", ip));
+            }
+
+            auto closure = stack[stack.size() - argc - 1];
+
+            auto begin = decoder.decode(LamaStd::closure_entry(closure));
+
+            if (!begin ||
+                (begin->info.opcode != Begin && begin->info.opcode != CBegin) ||
+                begin->first != a) {
+                throw std::runtime_error(
+                    std::format("Invalid CALLC at 0x{:08x}", ip));
+            }
+
+            enter(*begin, next, true);
+
+            next = begin->next_offset;
+            break;
+        }
+
         case Call: {
             auto begin = decoder.decode(a);
 
@@ -373,7 +460,7 @@ void VirtualMachine::run(const std::filesystem::path &path) {
             stack.push_back(
                 LamaStd::match_tag(pop(), file.string_at(a), inst->second));
             break;
-            
+
         case Array:
             stack.push_back(LamaStd::match_array(pop(), a));
             break;

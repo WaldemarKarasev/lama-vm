@@ -1,0 +1,14 @@
+fun makeCounter (x) {
+    fun increment () {
+        x := x + 1;
+        x
+    }
+
+    increment
+}
+
+var counter = makeCounter (40);
+
+write (counter ());
+write (counter ());
+write (counter ())

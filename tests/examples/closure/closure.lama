@@ -1,0 +1,14 @@
+fun makeAdder (x) {
+    fun add (y) {
+        x + y
+    }
+
+    add
+}
+
+var f = makeAdder (10);
+var g = makeAdder (100);
+
+write (f (20));
+write (g (20));
+write (f (30))

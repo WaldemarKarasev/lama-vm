@@ -28,13 +28,31 @@ class LamaStd {
     static LamaValue make_array(std::span<const LamaValue> values);
 
     [[nodiscard]]
-    static LamaValue make_sexp(std::string_view name, std::span<const LamaValue> fields);
+    static LamaValue make_sexp(std::string_view name,
+                               std::span<const LamaValue> fields);
 
     [[nodiscard]]
-    static LamaValue match_tag(LamaValue value, std::string_view name, int count);
+    static LamaValue match_tag(LamaValue value, std::string_view name,
+                               int count);
 
     [[nodiscard]]
     static LamaValue match_array(LamaValue value, int count);
+
+    [[nodiscard]]
+    static LamaValue make_closure(int entry,
+                                  std::span<const LamaValue> captures);
+
+    [[nodiscard]]
+    static int closure_entry(LamaValue value);
+
+    [[nodiscard]]
+    static LamaValue capture(LamaValue value, std::size_t index);
+
+    static void set_capture(LamaValue value, std::size_t index,
+                            LamaValue captured);
+
+  private:
+    static std::span<int> closure_words(LamaValue value);
 };
 
 } // namespace lvm
