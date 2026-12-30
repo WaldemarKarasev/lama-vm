@@ -3,6 +3,9 @@
 #include <cstring>
 #include <limits>
 #include <string>
+#include <format>
+#include <unordered_set>
+#include <vector>
 
 #include "bindings/runtime.hpp"
 
@@ -236,6 +239,114 @@ bool LamaStd::string_equal(LamaValue lhs, LamaValue rhs) {
     auto *right = reinterpret_cast<const char *>(rhs.raw_);
 
     return std::strcmp(left, right) == 0;
+}
+
+std::string LamaStd::to_string(LamaValue value) {
+    struct Task {
+        LamaValue value;
+        std::string_view text{};
+        bool tail = false;
+    };
+
+    std::vector<Task> tasks{{value}};
+    std::unordered_set<int> active;
+    std::string out;
+
+    while (!tasks.empty()) {
+        auto [v, text, tail] = tasks.back();
+        tasks.pop_back();
+
+        if (text.data()) {
+            out += text;
+            active.erase(v.raw_);
+            continue;
+        }
+
+        if (v.is_int()) {
+            out += std::to_string(static_cast<std::int64_t>(v));
+            continue;
+        }
+
+        if (v.raw_ == 0) {
+            out += "0x0";
+            continue;
+        }
+
+        if (v.is_string()) {
+            out += '"';
+            out += reinterpret_cast<const char *>(v.raw_);
+            out += '"';
+            continue;
+        }
+
+        if (!active.insert(v.raw_).second) {
+            throw std::runtime_error("Cyclic value in string()");
+        }
+
+        auto *ptr = reinterpret_cast<int *>(v.raw_);
+        auto n = LEN(TO_DATA(ptr)->data_header);
+
+        if (v.is_sexp()) {
+            std::string_view name = de_hash(*ptr++);
+
+            if (name == "cons" && n == 2) {
+                if (!tail) {
+                    out += '{';
+                }
+
+                tasks.push_back({v, tail ? "" : "}"});
+
+                auto rest = LamaValue::from_raw(ptr[1]);
+
+                if (!rest.is_int()) {
+                    tasks.push_back({rest, {}, true});
+                    tasks.push_back({{}, ", "});
+                }
+
+                tasks.push_back({LamaValue::from_raw(ptr[0])});
+
+                continue;
+            }
+
+            out += name;
+
+            if (n) {
+                out += " (";
+            }
+
+            tasks.push_back({v, n ? ")" : ""});
+
+        } else if (v.is_array()) {
+            out += '[';
+
+            tasks.push_back({v, "]"});
+
+        } else if (v.is_closure()) {
+            out += std::format("<closure 0x{:x}", closure_entry(v));
+
+            tasks.push_back({v, ">"});
+
+            ++ptr;
+            --n;
+
+            if (n) {
+                out += ", ";
+            }
+
+        } else {
+            throw std::runtime_error("Invalid object in string()");
+        }
+
+        while (n > 0) {
+            tasks.push_back({LamaValue::from_raw(ptr[--n])});
+
+            if (n) {
+                tasks.push_back({{}, ", "});
+            }
+        }
+    }
+
+    return out;
 }
 
 } // namespace lvm

@@ -23,4 +23,6 @@ int Btag(void *p, int tag, int count);
 int Barray_patt(void *p, int count);
 
 void *Bsta(void *value, int index, void *object);
+
+char *de_hash(int hash);
 }

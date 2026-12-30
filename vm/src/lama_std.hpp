@@ -56,6 +56,9 @@ class LamaStd {
     [[nodiscard]]
     static bool string_equal(LamaValue lhs, LamaValue rhs);
 
+    [[nodiscard]]
+    static std::string to_string(LamaValue value);
+
   private:
     static std::span<int> closure_words(LamaValue value);
 };

@@ -462,9 +462,8 @@ void VirtualMachine::run(const std::filesystem::path &path) {
             LamaStd::set_capture(current_closure(), a, top());
             break;
 
-        // Control flow and functions
+            // Control flow and functions
 
-        // LVM_OP(CjmpZ,   0x50, "CJMPz",   Target)
         case CjmpZ:
             if (static_cast<int64_t>(pop_int()) == 0) {
                 next = a;
@@ -628,7 +627,15 @@ void VirtualMachine::run(const std::filesystem::path &path) {
         case Length:
             stack.push_back(LamaStd::length(pop()));
             break;
-            // LVM_OP(ToString,  0x73, "CALL Lstring", None)
+
+        case ToString: {
+            const auto text = LamaStd::to_string(pop());
+
+            allocate(0, [&](auto) { return LamaStd::make_string(text); });
+
+            break;
+        }
+        
         case MakeArray:
             allocate(a, LamaStd::make_array);
             break;
