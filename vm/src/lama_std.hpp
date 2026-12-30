@@ -1,5 +1,6 @@
 #pragma once
 
+#include <span>
 #include <string_view>
 
 #include "lama_value.hpp"
@@ -22,6 +23,18 @@ class LamaStd {
 
     [[nodiscard]]
     static LamaValue elem(LamaValue object, LamaValue index);
+
+    [[nodiscard]]
+    static LamaValue make_array(std::span<const LamaValue> values);
+
+    [[nodiscard]]
+    static LamaValue make_sexp(std::string_view name, std::span<const LamaValue> fields);
+
+    [[nodiscard]]
+    static LamaValue match_tag(LamaValue value, std::string_view name, int count);
+
+    [[nodiscard]]
+    static LamaValue match_array(LamaValue value, int count);
 };
 
 } // namespace lvm

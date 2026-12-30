@@ -2,10 +2,21 @@
 
 #include <cstring>
 #include <limits>
+#include <string>
 
 #include "bindings/runtime.hpp"
 
 namespace lvm {
+
+namespace {
+
+int tag_hash(std::string_view name) {
+    std::string str{name};
+
+    return LtagHash(str.data());
+}
+
+} // namespace
 
 LamaValue LamaStd::read() { return LamaValue::from_raw(Lread()); }
 
@@ -56,6 +67,68 @@ LamaValue LamaStd::elem(LamaValue object, LamaValue index) {
     auto *ptr = reinterpret_cast<void *>(object.raw_);
 
     return LamaValue::from_raw(reinterpret_cast<int>(Belem(ptr, index.raw_)));
+}
+
+LamaValue LamaStd::make_array(std::span<const LamaValue> values) {
+
+    if (values.size() >
+        static_cast<std::size_t>(std::numeric_limits<int>::max() >> 3)) {
+        throw std::runtime_error("Array too large");
+    }
+
+    auto *object =
+        static_cast<data *>(alloc_array(static_cast<int>(values.size())));
+
+    if (!values.empty()) {
+        std::memcpy(object->contents, values.data(), values.size_bytes());
+    }
+
+    return LamaValue::from_raw(reinterpret_cast<int>(object->contents));
+}
+
+LamaValue LamaStd::make_sexp(std::string_view name,
+                             std::span<const LamaValue> fields) {
+
+    if (fields.size() >
+        static_cast<std::size_t>(std::numeric_limits<int>::max() >> 3)) {
+        throw std::runtime_error("S-expression too large");
+    }
+
+    const auto tag = tag_hash(name);
+
+    auto *object =
+        static_cast<sexp *>(alloc_sexp(static_cast<int>(fields.size())));
+
+    object->tag = UNBOX(tag);
+
+    if (!fields.empty()) {
+        std::memcpy(object->contents, fields.data(), fields.size_bytes());
+    }
+
+    return LamaValue::from_raw(reinterpret_cast<int>(&object->tag));
+}
+
+LamaValue LamaStd::match_tag(LamaValue value, std::string_view name,
+                             int count) {
+
+    if (value.is_int() || value.raw_ == 0) {
+        return LamaValue{0};
+    }
+
+    auto *ptr = reinterpret_cast<void *>(value.raw_);
+
+    return LamaValue::from_raw(Btag(ptr, tag_hash(name), BOX(count)));
+}
+
+LamaValue LamaStd::match_array(LamaValue value, int count) {
+
+    if (value.is_int() || value.raw_ == 0) {
+        return LamaValue{0};
+    }
+
+    auto *ptr = reinterpret_cast<void *>(value.raw_);
+
+    return LamaValue::from_raw(Barray_patt(ptr, BOX(count)));
 }
 
 } // namespace lvm

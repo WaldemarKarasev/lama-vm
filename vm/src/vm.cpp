@@ -153,6 +153,28 @@ void VirtualMachine::run(const std::filesystem::path &path) {
         return stack[start + index];
     };
 
+    auto allocate = [&](std::size_t count, auto make) {
+        if (depth() < count) {
+            throw std::runtime_error(
+                std::format("Stack underflow at 0x{:08x}", ip));
+        }
+
+        const auto start = stack.size() - count;
+
+        Value result;
+
+        {
+            GcRoots roots{stack};
+
+            auto values = std::span<const Value>{stack}.subspan(start, count);
+
+            result = make(values);
+        }
+
+        stack.resize(start);
+        stack.push_back(result);
+    };
+
     while (auto inst = decoder.decode(ip)) {
         auto next = inst->next_offset;
         auto a = inst->first;
@@ -222,19 +244,17 @@ void VirtualMachine::run(const std::filesystem::path &path) {
             break;
 
         case String: {
-            auto value = file.string_at(a);
-
-            Value result;
-
-            {
-                GcRoots roots{stack};
-                result = LamaStd::make_string(value);
-            }
-
-            stack.push_back(result);
+            allocate(0, [&](auto) {
+                return LamaStd::make_string(file.string_at(a));
+            });
             break;
         }
-        // case Sexp: break;
+
+        case Sexp:
+            allocate(inst->second, [&](auto fields) {
+                return LamaStd::make_sexp(file.string_at(a), fields);
+            });
+            break;
         // case Sti: break;
         // case Sta: break;
         case Jmp:
@@ -349,8 +369,14 @@ void VirtualMachine::run(const std::filesystem::path &path) {
             next = begin->next_offset;
             break;
         }
-        // LVM_OP(Tag,     0x57, "TAG",     StringAndCount)
-        // LVM_OP(Array,   0x58, "ARRAY",   Count)
+        case Tag:
+            stack.push_back(
+                LamaStd::match_tag(pop(), file.string_at(a), inst->second));
+            break;
+            
+        case Array:
+            stack.push_back(LamaStd::match_array(pop(), a));
+            break;
         // LVM_OP(Fail,    0x59, "FAIL",    Location)
         case Line:
             break;
@@ -379,7 +405,9 @@ void VirtualMachine::run(const std::filesystem::path &path) {
             stack.push_back(LamaStd::length(pop()));
             break;
             // LVM_OP(ToString,  0x73, "CALL Lstring", None)
-            // LVM_OP(MakeArray, 0x74, "CALL Barray",  Count)
+        case MakeArray:
+            allocate(a, LamaStd::make_array);
+            break;
 
         default:
             throw std::runtime_error(

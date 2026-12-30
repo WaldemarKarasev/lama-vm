@@ -1,0 +1,6 @@
+var p = Pair (10, 20);
+
+case p of
+    Pair (x, y) -> write (x - y)
+  | _ -> write (0)
+esac
