@@ -1,0 +1,112 @@
+Build type: Release
+model name	: 12th Gen Intel(R) Core(TM) i7-12700H
+cmake -S . -B build/docker \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_CXX_COMPILER=g++ \
+	-DBUILD_TESTING=ON
+-- Configuring done (0.2s)
+-- Generating done (0.0s)
+-- Build files have been written to: /workspace/build/docker
+cmake --build build/docker --parallel
+gmake[1]: Entering directory '/workspace/build/docker'
+gmake[2]: Entering directory '/workspace/build/docker'
+gmake[3]: Entering directory '/workspace/build/docker'
+gmake[3]: Entering directory '/workspace/build/docker'
+gmake[3]: Leaving directory '/workspace/build/docker'
+gmake[3]: Leaving directory '/workspace/build/docker'
+[ 11%] Built target gtest
+gmake[3]: Entering directory '/workspace/build/docker'
+[ 47%] Built target lvm-core
+gmake[3]: Entering directory '/workspace/build/docker'
+gmake[3]: Leaving directory '/workspace/build/docker'
+gmake[3]: Leaving directory '/workspace/build/docker'
+[ 64%] Built target lama-vm
+[ 70%] Built target gtest_main
+gmake[3]: Entering directory '/workspace/build/docker'
+gmake[3]: Leaving directory '/workspace/build/docker'
+[100%] Built target unit-tests
+gmake[2]: Leaving directory '/workspace/build/docker'
+gmake[1]: Leaving directory '/workspace/build/docker'
+opam exec --switch=lama-vm -- make -C /workspace/third_party/Lama/src
+make[1]: Entering directory '/workspace/third_party/Lama/src'
+dune build ./Driver.exe
+ln -sf ../_build/default/src/Driver.exe lamac
+make[1]: Leaving directory '/workspace/third_party/Lama/src'
+BUILD_DIR="build/docker" bash scripts/run-benchmark.sh
+Program                          lamac -i         lama-vm
+---------------------------------------------------------
+test001                           0.010 s         0.002 s
+test002                           0.011 s         0.002 s
+test003                           0.014 s         0.003 s
+test004                           0.018 s         0.002 s
+test005                           0.020 s         0.003 s
+test006                           0.023 s         0.003 s
+test007                           0.015 s         0.004 s
+test008                           0.014 s         0.002 s
+test009                           0.021 s         0.003 s
+test010                           0.030 s         0.004 s
+test011                           0.020 s         0.002 s
+test012                           0.029 s         0.002 s
+test013                           0.032 s         0.004 s
+test014                           0.024 s         0.003 s
+test015                           0.125 s         0.023 s
+test016                           0.016 s         0.003 s
+test017                           0.019 s         0.003 s
+test018                           0.067 s         0.003 s
+test019                           0.032 s         0.004 s
+test020                           0.106 s         0.027 s
+test021                           0.014 s         0.002 s
+test022                           0.016 s         0.002 s
+test023                           0.017 s         0.002 s
+test024                           0.012 s         0.002 s
+test025                           0.022 s         0.002 s
+test026                           0.025 s         0.002 s
+test027                           0.032 s         0.002 s
+test028                           0.027 s         0.002 s
+test029                           0.035 s         0.002 s
+test034                           0.023 s         0.002 s
+test036                           0.039 s         0.002 s
+test040                           0.023 s         0.002 s
+test041                           0.025 s         0.002 s
+test042                           0.043 s         0.002 s
+test045                           0.022 s         0.003 s
+test046                           0.117 s         0.002 s
+test050                           0.016 s         0.002 s
+test054                           0.044 s         0.002 s
+test059                           0.022 s         0.002 s
+test063                           0.025 s         0.003 s
+test072                           0.022 s         0.003 s
+test073                           0.019 s         0.004 s
+test074                           6.836 s         0.638 s
+test077                           0.049 s         0.003 s
+test078                           0.047 s         0.003 s
+test079                           0.086 s         0.003 s
+test080                           0.026 s         0.002 s
+test081                           0.102 s         0.003 s
+test082                           0.247 s         0.003 s
+test083                           0.017 s         0.002 s
+test084                           1.707 s         0.002 s
+test085                           0.068 s         0.002 s
+test086                           0.035 s         0.003 s
+test088                           0.018 s         0.002 s
+test089                           0.016 s         0.002 s
+test090                           0.029 s         0.003 s
+test091                           0.047 s         0.003 s
+test092                           0.034 s         0.004 s
+test093                           0.018 s         0.004 s
+test094                           0.063 s         0.003 s
+test095                           0.014 s         0.002 s
+test096                           0.021 s         0.002 s
+test097                           0.014 s         0.003 s
+test098                           0.017 s         0.003 s
+test099                           0.024 s         0.003 s
+test100                           0.015 s         0.002 s
+test101                           0.021 s         0.002 s
+test102                           0.017 s         0.003 s
+test103                           0.011 s         0.002 s
+test104                           0.013 s         0.003 s
+test105                           0.014 s         0.003 s
+test106                           0.016 s         0.002 s
+test107                           0.014 s         0.003 s
+test110                           0.031 s         0.002 s
+test111                        ERROR(255)   COMPILE_ERROR

@@ -1,0 +1,110 @@
+cmake -S . -B build/docker \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_CXX_COMPILER=g++ \
+	-DBUILD_TESTING=ON
+-- Configuring done (0.2s)
+-- Generating done (0.0s)
+-- Build files have been written to: /workspace/build/docker
+cmake --build build/docker --parallel
+gmake[1]: Entering directory '/workspace/build/docker'
+gmake[2]: Entering directory '/workspace/build/docker'
+gmake[3]: Entering directory '/workspace/build/docker'
+gmake[3]: Entering directory '/workspace/build/docker'
+gmake[3]: Leaving directory '/workspace/build/docker'
+gmake[3]: Leaving directory '/workspace/build/docker'
+[ 11%] Built target gtest
+gmake[3]: Entering directory '/workspace/build/docker'
+[ 47%] Built target lvm-core
+gmake[3]: Entering directory '/workspace/build/docker'
+gmake[3]: Leaving directory '/workspace/build/docker'
+gmake[3]: Leaving directory '/workspace/build/docker'
+[ 58%] Built target gtest_main
+[ 70%] Built target lama-vm
+gmake[3]: Entering directory '/workspace/build/docker'
+gmake[3]: Leaving directory '/workspace/build/docker'
+[100%] Built target unit-tests
+gmake[2]: Leaving directory '/workspace/build/docker'
+gmake[1]: Leaving directory '/workspace/build/docker'
+opam exec --switch=lama-vm -- make -C /workspace/third_party/Lama/src
+make[1]: Entering directory '/workspace/third_party/Lama/src'
+dune build ./Driver.exe
+ln -sf ../_build/default/src/Driver.exe lamac
+make[1]: Leaving directory '/workspace/third_party/Lama/src'
+BUILD_DIR="build/docker" bash scripts/run-regression.sh partial
+test001                                  PASS
+test002                                  PASS
+test003                                  PASS
+test004                                  PASS
+test005                                  PASS
+test006                                  PASS
+test007                                  PASS
+test008                                  PASS
+test009                                  PASS
+test010                                  PASS
+test011                                  PASS
+test012                                  PASS
+test013                                  PASS
+test014                                  PASS
+test015                                  PASS
+test016                                  PASS
+test017                                  PASS
+test018                                  PASS
+test019                                  PASS
+test020                                  PASS
+test021                                  PASS
+test022                                  PASS
+test023                                  PASS
+test024                                  PASS
+test025                                  PASS
+test026                                  PASS
+test027                                  PASS
+test028                                  PASS
+test029                                  PASS
+test034                                  PASS
+test036                                  PASS
+test040                                  PASS
+test041                                  PASS
+test042                                  PASS
+test045                                  PASS
+test046                                  PASS
+test050                                  PASS
+test054                                  PASS
+test059                                  PASS
+test063                                  PASS
+test072                                  PASS
+test073                                  PASS
+test074                                  PASS
+test077                                  PASS
+test078                                  PASS
+test079                                  PASS
+test080                                  PASS
+test081                                  PASS
+test082                                  PASS
+test083                                  PASS
+test084                                  PASS
+test085                                  PASS
+test086                                  PASS
+test088                                  PASS
+test089                                  PASS
+test090                                  PASS
+test091                                  PASS
+test092                                  PASS
+test093                                  PASS
+test094                                  PASS
+test095                                  PASS
+test096                                  PASS
+test097                                  PASS
+test098                                  PASS
+test099                                  PASS
+test100                                  PASS
+test101                                  PASS
+test102                                  PASS
+test103                                  PASS
+test104                                  PASS
+test105                                  PASS
+test106                                  PASS
+test107                                  PASS
+test110                                  PASS
+test111                                  SKIP
+
+Total: 75  Passed: 74  VM errors: 0  Mismatch: 0  Timeout: 0  Compile errors: 0 Skipped: 1
