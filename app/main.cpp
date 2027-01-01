@@ -1,3 +1,4 @@
+#include "lvm/analyzer.hpp"
 #include "lvm/vm.hpp"
 #include <exception>
 #include <lvm/disassembler.hpp>
@@ -8,12 +9,16 @@
 int main(int argc, char **argv) {
 
     try {
-        if (argc == 3 && std::string_view{argv[1]} == "--disassemble") {
+        std::string_view arg = argc > 1 ? argv[1] : "";
+
+        if (argc == 3 && arg == "--disassemble") {
             lvm::disassemble(argv[2], std::cout);
-        } else if (argc == 2 && std::string_view{argv[1]} != "--disassemble") {
+        } else if (argc == 3 && arg == "--analyze") {
+            lvm::analyze(argv[2], std::cout);
+        } else if (argc == 2 && not arg.starts_with("--")) {
             lvm::VirtualMachine{}.run(argv[1]);
         } else {
-            std::cerr << "Usage: lama-vm [--disassemble] <file-name>.bc"
+            std::cerr << "Usage: lama-vm [--disassemble|--analyze] <file-name>.bc"
                       << std::endl;
             return 2;
         }
