@@ -86,6 +86,15 @@ run-benchmark: MODE = Release
 run-benchmark: build-vm build-lamac
 	BUILD_DIR="$(BUILD_DIR)" bash scripts/run-benchmark.sh
 
+
+# Bytecode analysis
+
+.PHONY: run-analysis
+
+run-analysis: build-vm build-lamac
+	BUILD_DIR="$(BUILD_DIR)" bash scripts/run-analysis.sh
+
+
 # Formatter
 
 .PHONY: format format-check

@@ -4,6 +4,7 @@ A C++20 iterative interpreter and disassembler for Lama 1.20 stack-machine bytec
 
 ## Homework Reports
 - **[HW2 report](doc/hw2/README.md)**
+- **[HW3 report](doc/hw3/README.md)**
 
 ## Quick start with Docker
 
@@ -70,8 +71,34 @@ Run Make in the repository root. The default mode is Debug. Append `MODE=Release
 | `make test-regression-full` | Also include `expressions/` and `deep-expressions/`. |
 | `make test` | Attempt both CTest and the top-level regression suite, continuing after a failure. |
 | `make run-benchmark` | Compare lamac -i and the VM on top-level programs, using Release by default. |
-| `make format` / `make format-check` | Rewrite or check C/C++ sources under app, tests and vm. |
+| `make format` / `make format-check`   | Rewrite or check C/C++ sources under app, tests and vm. |
 | `make clean` | Delete the entire `build/` tree and clean Lama runtime and byterun. This includes both default build trees. |
+| `make run-analysis`                   | Compile and analyze Lama programs. |
+
+
+## CLI usage
+
+### Execute bytecode
+
+```bash
+./build/app/lama-vm example.bc
+```
+
+### Disassemble bytecode
+
+```bash
+./build/app/lama-vm --disassemble example.bc
+```
+
+Prints instruction and instruction pair frequencies in descending order.
+
+### Analyze bytecode
+
+```bash
+./build/app/lama-vm --analyze example.bc
+```
+
+Prints the frequencies of individual instructions and instruction pairs sorted by decreasing frequency.
 
 
 ## Bytecode format
