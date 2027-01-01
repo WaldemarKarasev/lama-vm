@@ -7,6 +7,8 @@
 #include <string_view>
 #include <vector>
 
+#include "decoder.hpp"
+
 namespace lvm::bytecode {
 
 struct PublicSymbol {
@@ -14,11 +16,18 @@ struct PublicSymbol {
     std::size_t code_offset;
 };
 
+struct CodeLayout {
+    std::vector<Instruction> instructions;
+    std::vector<bool> labels;
+};
+
 class File {
   public:
-    static File load(const std::filesystem::path &path);
+    static File load(const std::filesystem::path &path,
+                     CodeLayout *layout = nullptr);
 
-    static File parse(std::vector<std::byte> data);
+    static File parse(std::vector<std::byte> data,
+                      CodeLayout *layout = nullptr);
 
     std::size_t global_area_size() const noexcept { return globals_; }
 
@@ -56,7 +65,7 @@ class File {
 
     std::pair<std::size_t, std::size_t> symbol_offsets(std::size_t index) const;
 
-    void validate_code() const;
+    void validate_code(CodeLayout *layout) const;
 
   private:
     std::vector<std::byte> data_;

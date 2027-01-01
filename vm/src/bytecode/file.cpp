@@ -1,11 +1,11 @@
 #include <bytecode/file.hpp>
 #include <cstddef>
+#include <format>
 #include <fstream>
 #include <ios>
 #include <stdexcept>
 #include <string>
 #include <utility>
-#include <format>
 
 #include "bytecode/decoder.hpp"
 #include "bytecode/reader.hpp"
@@ -30,7 +30,7 @@ constexpr auto symbol_size = 2 * sizeof(std::int32_t);
 
 } // namespace
 
-File File::load(const std::filesystem::path &path) {
+File File::load(const std::filesystem::path &path, CodeLayout *layout) {
     std::ifstream input(path, std::ios::binary | std::ios::ate);
 
     if (not input) {
@@ -53,10 +53,10 @@ File File::load(const std::filesystem::path &path) {
         throw std::runtime_error("Cannot read " + path.string());
     }
 
-    return File::parse(std::move(data));
+    return File::parse(std::move(data), layout);
 }
 
-File File::parse(std::vector<std::byte> data) {
+File File::parse(std::vector<std::byte> data, CodeLayout *layout) {
     Reader reader{data};
 
     auto strings_size = read_size(reader, "string table size");
@@ -87,7 +87,7 @@ File File::parse(std::vector<std::byte> data) {
 
     File file{std::move(data), globals, symbols, strings_offset, code_offset};
 
-    file.validate_code();
+    file.validate_code(layout);
 
     return file;
 }
@@ -138,7 +138,14 @@ PublicSymbol File::public_symbol(std::size_t index) const & {
     return {string_at(name), target};
 }
 
-void File::validate_code() const {
+void File::validate_code(CodeLayout *layout) const {
+
+    CodeLayout result;
+
+    if (layout != nullptr) {
+        result.labels.resize(code().size());
+    }
+
     Decoder decoder{code()};
 
     std::vector<bool> starts(code().size());
@@ -228,6 +235,14 @@ void File::validate_code() const {
         }
         }
 
+        if (layout) {
+            result.instructions.push_back(*inst);
+
+            if (inst->info.format == OperandFormat::Frame) {
+                result.labels[ip] = true;
+            }
+        }
+
         ip = inst->next_offset;
     }
 
@@ -236,6 +251,9 @@ void File::validate_code() const {
             throw std::runtime_error(
                 std::format("Code offset 0x{:08x}: invalid target 0x{:08x}",
                             source, target));
+        }
+        if (layout) {
+            result.labels[target] = true;
         }
     }
 
@@ -246,6 +264,14 @@ void File::validate_code() const {
             throw std::runtime_error(std::format(
                 "Public symbol {}: invalid target 0x{:08x}", i, target));
         }
+
+        if (layout) {
+            result.labels[target] = true;
+        }
+    }
+
+    if (layout) {
+        *layout = std::move(result);
     }
 }
 
