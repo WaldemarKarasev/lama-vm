@@ -2,6 +2,7 @@ add_library(lvm-core STATIC
     src/lama_std.cpp
     src/vm.cpp
     src/disassembler.cpp
+    src/analysis/frequency.cpp
     src/bytecode/file.cpp
     src/bytecode/decoder.cpp
 )
