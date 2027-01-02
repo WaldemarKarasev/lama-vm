@@ -67,13 +67,14 @@ constexpr std::optional<OpcodeInfo> lookup_opcode(std::uint8_t raw) {
     switch (raw) {
 #define LVM_OP(id, byte, mnemonic, fmt, effect, flow)                          \
     case byte:                                                                 \
-        return OpcodeInfo{Opcode::id, mnemonic, OperandFormat::fmt};
+        return OpcodeInfo{Opcode::id, mnemonic, OperandFormat::fmt,            \
+                          StackEffectKind::effect, ControlFlow::flow};
 #include "instr.def"
 #undef LVM_OP
 
-    default:
-        return std::nullopt;
-    }
+default:
+    return std::nullopt;
 }
+} // namespace lvm::bytecode
 
 } // namespace lvm::bytecode

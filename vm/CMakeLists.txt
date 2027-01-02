@@ -7,6 +7,7 @@ add_library(lvm-core STATIC
     src/bytecode/decoder.cpp
     src/bytecode/file.cpp
     src/bytecode/format.cpp
+    src/verification/functions.cpp
 )
 add_library(lvm::core ALIAS lvm-core)
 
