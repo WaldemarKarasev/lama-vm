@@ -6,7 +6,6 @@
 #include <ranges>
 #include <runtime_common.h>
 #include <stdexcept>
-#include <vector>
 
 #include "bindings/runtime.hpp"
 #include "bytecode/decoder.hpp"
@@ -14,6 +13,8 @@
 #include "bytecode/opcode.hpp"
 #include "bytecode/reader.hpp"
 #include "execution/stack.hpp"
+#include <bytecode/program.hpp>
+#include <lvm/verifier.hpp>
 
 #include "gc.hpp"
 #include "lama_std.hpp"
@@ -30,10 +31,10 @@ int root = BOX(0);
 
 namespace lvm {
 
-void VirtualMachine::run(const std::filesystem::path &path) {
-    using enum bytecode::Opcode;
+namespace {
 
-    auto file = bytecode::File::load(path);
+template <bool Verified> void execute(const bytecode::File &file) {
+    using enum bytecode::Opcode;
 
     bytecode::Decoder decoder{file.code()};
 
@@ -58,8 +59,8 @@ void VirtualMachine::run(const std::filesystem::path &path) {
 
     GarbageCollector gc;
 
-    execution::Stack stack{file.global_area_size(),
-                           static_cast<std::size_t>(entry->first)};
+    execution::Stack<Verified> stack{file.global_area_size(),
+                                     static_cast<std::size_t>(entry->first)};
 
     stack.enter(entry->first, entry->second, 0);
 
@@ -283,13 +284,15 @@ void VirtualMachine::run(const std::filesystem::path &path) {
             }
             break;
         case Closure: {
-            auto begin = decoder.decode(a);
+            if constexpr (!Verified) {
+                auto begin = decoder.decode(a);
 
-            const auto expected = inst->second == 0 ? Begin : CBegin;
+                const auto expected = inst->second == 0 ? Begin : CBegin;
 
-            if (!begin || begin->info.opcode != expected) {
-                throw std::runtime_error(
-                    std::format("Invalid closure target at 0x{:08x}", ip));
+                if (!begin || begin->info.opcode != expected) {
+                    throw std::runtime_error(
+                        std::format("Invalid closure target at 0x{:08x}", ip));
+                }
             }
 
             bytecode::Reader reader{inst->captures};
@@ -351,11 +354,13 @@ void VirtualMachine::run(const std::filesystem::path &path) {
         case Call: {
             auto begin = decoder.decode(a);
 
-            if (!begin || begin->info.opcode != Begin ||
-                begin->first != inst->second ||
-                stack.depth() < static_cast<std::size_t>(inst->second)) {
-                throw std::runtime_error(
-                    std::format("Invalid CALL at 0x{:08x}", ip));
+            if constexpr (!Verified) {
+                if (!begin || begin->info.opcode != Begin ||
+                    begin->first != inst->second ||
+                    stack.depth() < static_cast<std::size_t>(inst->second)) {
+                    throw std::runtime_error(
+                        std::format("Invalid CALL at 0x{:08x}", ip));
+                }
             }
 
             stack.enter(begin->first, begin->second, next);
@@ -452,6 +457,16 @@ void VirtualMachine::run(const std::filesystem::path &path) {
     }
 
     throw std::runtime_error("Reached end marker without END");
+}
+
+} // namespace
+
+void VirtualMachine::run(const std::filesystem::path& path) {
+    execute<false>(bytecode::File::load(path));
+}
+
+void VerifiedVirtualMachine::run(const VerifiedProgram& program) {
+    execute<true>(program.program().file());
 }
 
 } // namespace lvm
