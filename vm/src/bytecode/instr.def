@@ -1,90 +1,90 @@
 // Binary operations
 
-LVM_OP(Add, 0x01, "BINOP +",  None)
-LVM_OP(Sub, 0x02, "BINOP -",  None)
-LVM_OP(Mul, 0x03, "BINOP *",  None)
-LVM_OP(Div, 0x04, "BINOP /",  None)
-LVM_OP(Mod, 0x05, "BINOP %",  None)
-LVM_OP(Lt,  0x06, "BINOP <",  None)
-LVM_OP(Le,  0x07, "BINOP <=", None)
-LVM_OP(Gt,  0x08, "BINOP >",  None)
-LVM_OP(Ge,  0x09, "BINOP >=", None)
-LVM_OP(Eq,  0x0a, "BINOP ==", None)
-LVM_OP(Ne,  0x0b, "BINOP !=", None)
-LVM_OP(And, 0x0c, "BINOP &&", None)
-LVM_OP(Or,  0x0d, "BINOP !!", None)
+LVM_OP(Add, 0x01, "BINOP +",  None, Binary, Next)
+LVM_OP(Sub, 0x02, "BINOP -",  None, Binary, Next)
+LVM_OP(Mul, 0x03, "BINOP *",  None, Binary, Next)
+LVM_OP(Div, 0x04, "BINOP /",  None, Binary, Next)
+LVM_OP(Mod, 0x05, "BINOP %",  None, Binary, Next)
+LVM_OP(Lt,  0x06, "BINOP <",  None, Binary, Next)
+LVM_OP(Le,  0x07, "BINOP <=", None, Binary, Next)
+LVM_OP(Gt,  0x08, "BINOP >",  None, Binary, Next)
+LVM_OP(Ge,  0x09, "BINOP >=", None, Binary, Next)
+LVM_OP(Eq,  0x0a, "BINOP ==", None, Binary, Next)
+LVM_OP(Ne,  0x0b, "BINOP !=", None, Binary, Next)
+LVM_OP(And, 0x0c, "BINOP &&", None, Binary, Next)
+LVM_OP(Or,  0x0d, "BINOP !!", None, Binary, Next)
 
 
 // Constants and stack operations
 
-LVM_OP(Const,  0x10, "CONST",  Integer)
-LVM_OP(String, 0x11, "STRING", StringOffset)
-LVM_OP(Sexp,   0x12, "SEXP",   StringAndCount)
-LVM_OP(Sti,    0x13, "STI",    None)
-LVM_OP(Sta,    0x14, "STA",    None)
-LVM_OP(Jmp,    0x15, "JMP",    Target)
-LVM_OP(End,    0x16, "END",    None)
-LVM_OP(Ret,    0x17, "RET",    None)
-LVM_OP(Drop,   0x18, "DROP",   None)
-LVM_OP(Dup,    0x19, "DUP",    None)
-LVM_OP(Swap,   0x1a, "SWAP",   None)
-LVM_OP(Elem,   0x1b, "ELEM",   None)
+LVM_OP(Const,  0x10, "CONST",  Integer,        Push,          Next)
+LVM_OP(String, 0x11, "STRING", StringOffset,   Push,          Next)
+LVM_OP(Sexp,   0x12, "SEXP",   StringAndCount, Fields,        Next)
+LVM_OP(Sti,    0x13, "STI",    None,           StoreIndirect, Next)
+LVM_OP(Sta,    0x14, "STA",    None,           Store,         Next)
+LVM_OP(Jmp,    0x15, "JMP",    Target,         None,          Jump)
+LVM_OP(End,    0x16, "END",    None,           Return,        Return)
+LVM_OP(Ret,    0x17, "RET",    None,           Return,        Return)
+LVM_OP(Drop,   0x18, "DROP",   None,           Pop,           Next)
+LVM_OP(Dup,    0x19, "DUP",    None,           Dup,           Next)
+LVM_OP(Swap,   0x1a, "SWAP",   None,           Swap,          Next)
+LVM_OP(Elem,   0x1b, "ELEM",   None,           Binary,        Next)
 
 
 // Load variable
 
-LVM_OP(LdGlobal,  0x20, "LD", Global)
-LVM_OP(LdLocal,   0x21, "LD", Local)
-LVM_OP(LdArg,     0x22, "LD", Argument)
-LVM_OP(LdCapture, 0x23, "LD", Capture)
+LVM_OP(LdGlobal,  0x20, "LD", Global,   Push, Next)
+LVM_OP(LdLocal,   0x21, "LD", Local,    Push, Next)
+LVM_OP(LdArg,     0x22, "LD", Argument, Push, Next)
+LVM_OP(LdCapture, 0x23, "LD", Capture,  Push, Next)
 
 
 // Load variable address
 
-LVM_OP(LdaGlobal,  0x30, "LDA", Global)
-LVM_OP(LdaLocal,   0x31, "LDA", Local)
-LVM_OP(LdaArg,     0x32, "LDA", Argument)
-LVM_OP(LdaCapture, 0x33, "LDA", Capture)
+LVM_OP(LdaGlobal,  0x30, "LDA", Global,   Address, Next)
+LVM_OP(LdaLocal,   0x31, "LDA", Local,    Address, Next)
+LVM_OP(LdaArg,     0x32, "LDA", Argument, Address, Next)
+LVM_OP(LdaCapture, 0x33, "LDA", Capture,  Address, Next)
 
 
 // Store variable
 
-LVM_OP(StGlobal,  0x40, "ST", Global)
-LVM_OP(StLocal,   0x41, "ST", Local)
-LVM_OP(StArg,     0x42, "ST", Argument)
-LVM_OP(StCapture, 0x43, "ST", Capture)
+LVM_OP(StGlobal,  0x40, "ST", Global,   Unary, Next)
+LVM_OP(StLocal,   0x41, "ST", Local,    Unary, Next)
+LVM_OP(StArg,     0x42, "ST", Argument, Unary, Next)
+LVM_OP(StCapture, 0x43, "ST", Capture,  Unary, Next)
 
 
 // Control flow and functions
 
-LVM_OP(CjmpZ,   0x50, "CJMPz",   Target)
-LVM_OP(CjmpNz,  0x51, "CJMPnz",  Target)
-LVM_OP(Begin,   0x52, "BEGIN",   Frame)
-LVM_OP(CBegin,  0x53, "CBEGIN",  Frame)
-LVM_OP(Closure, 0x54, "CLOSURE", Closure)
-LVM_OP(CallC,   0x55, "CALLC",   Count)
-LVM_OP(Call,    0x56, "CALL",    TargetAndCount)
-LVM_OP(Tag,     0x57, "TAG",     StringAndCount)
-LVM_OP(Array,   0x58, "ARRAY",   Count)
-LVM_OP(Fail,    0x59, "FAIL",    Location)
-LVM_OP(Line,    0x5a, "LINE",    Line)
+LVM_OP(CjmpZ,   0x50, "CJMPz",   Target,         Pop,         Branch)
+LVM_OP(CjmpNz,  0x51, "CJMPnz",  Target,         Pop,         Branch)
+LVM_OP(Begin,   0x52, "BEGIN",   Frame,          None,        Next)
+LVM_OP(CBegin,  0x53, "CBEGIN",  Frame,          None,        Next)
+LVM_OP(Closure, 0x54, "CLOSURE", Closure,        Closure,     Next)
+LVM_OP(CallC,   0x55, "CALLC",   Count,          CallClosure, Next)
+LVM_OP(Call,    0x56, "CALL",    TargetAndCount, Call,        Next)
+LVM_OP(Tag,     0x57, "TAG",     StringAndCount, Unary,       Next)
+LVM_OP(Array,   0x58, "ARRAY",   Count,          Unary,       Next)
+LVM_OP(Fail,    0x59, "FAIL",    Location,       None,        Terminate)
+LVM_OP(Line,    0x5a, "LINE",    Line,           None,        Next)
 
 
 // Pattern matching
 
-LVM_OP(PattStrCmp,  0x60, "PATT =str",    None)
-LVM_OP(PattString,  0x61, "PATT #string", None)
-LVM_OP(PattArray,   0x62, "PATT #array",  None)
-LVM_OP(PattSexp,    0x63, "PATT #sexp",   None)
-LVM_OP(PattBoxed,   0x64, "PATT #ref",    None)
-LVM_OP(PattUnboxed, 0x65, "PATT #val",    None)
-LVM_OP(PattClosure, 0x66, "PATT #fun",    None)
+LVM_OP(PattStrCmp,  0x60, "PATT =str",    None, Binary, Next)
+LVM_OP(PattString,  0x61, "PATT #string", None, Unary,  Next)
+LVM_OP(PattArray,   0x62, "PATT #array",  None, Unary,  Next)
+LVM_OP(PattSexp,    0x63, "PATT #sexp",   None, Unary,  Next)
+LVM_OP(PattBoxed,   0x64, "PATT #ref",    None, Unary,  Next)
+LVM_OP(PattUnboxed, 0x65, "PATT #val",    None, Unary,  Next)
+LVM_OP(PattClosure, 0x66, "PATT #fun",    None, Unary,  Next)
 
 
 // Std functions
 
-LVM_OP(Read,      0x70, "CALL Lread",   None)
-LVM_OP(Write,     0x71, "CALL Lwrite",  None)
-LVM_OP(Length,    0x72, "CALL Llength", None)
-LVM_OP(ToString,  0x73, "CALL Lstring", None)
-LVM_OP(MakeArray, 0x74, "CALL Barray",  Count)
+LVM_OP(Read,      0x70, "CALL Lread",   None,  Push,      Next)
+LVM_OP(Write,     0x71, "CALL Lwrite",  None,  Unary,     Next)
+LVM_OP(Length,    0x72, "CALL Llength", None,  Unary,     Next)
+LVM_OP(ToString,  0x73, "CALL Lstring", None,  Unary,     Next)
+LVM_OP(MakeArray, 0x74, "CALL Barray",  Count, MakeArray, Next)
