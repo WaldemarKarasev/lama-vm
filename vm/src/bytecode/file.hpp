@@ -58,6 +58,8 @@ class File {
     auto public_symbols() const && = delete;
 
   private:
+    friend class Program;
+
     File(std::vector<std::byte> data, std::size_t globals, std::size_t symbols,
          std::size_t strings_offset, std::size_t code_offset) noexcept
         : data_(std::move(data)), globals_(globals), symbols_(symbols),

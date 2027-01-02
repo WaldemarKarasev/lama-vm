@@ -7,6 +7,10 @@
 #include <span>
 #include <utility>
 
+namespace lvm {
+class Verifier;
+}
+
 namespace lvm::bytecode {
 
 class Program {
@@ -40,6 +44,10 @@ class Program {
     }
 
   private:
+    friend class ::lvm::Verifier;
+
+    void set_frame(std::size_t index, std::size_t max_stack);
+
     Program(File file, CodeLayout layout) noexcept
         : file_(std::move(file)), layout_(std::move(layout)) {}
 
