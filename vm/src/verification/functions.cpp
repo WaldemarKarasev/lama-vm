@@ -2,6 +2,7 @@
 
 #include "bytecode/program.hpp"
 #include "bytecode/reader.hpp"
+#include "stack.hpp"
 
 #include <format>
 #include <stdexcept>
@@ -113,6 +114,8 @@ std::vector<Function> verify_functions(const bytecode::Program &program) {
             fail(inst.offset, "Expected function target");
 
         auto &target = functions[it->second];
+
+        target.called = true;
         const auto header = code[target.begin].info.opcode;
         const auto count = static_cast<std::size_t>(inst.second);
         if (op == Opcode::Call) {
@@ -127,8 +130,13 @@ std::vector<Function> verify_functions(const bytecode::Program &program) {
         }
     }
 
-    for (const auto &fn : functions)
+    for (const auto &fn : functions) {
         check_body(fn, code);
+    }
+
+    for (auto &fn : functions) {
+        fn.max_stack = verify_stack(program, fn);
+    }
 
     return functions;
 }
