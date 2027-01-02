@@ -29,8 +29,9 @@ void check_slot(const Function &fn, OperandFormat kind, std::size_t index,
         fail(offset, "Invalid local index");
     if (kind == OperandFormat::Argument && index >= fn.arguments)
         fail(offset, "Invalid argument index");
-    if (kind == OperandFormat::Capture && index >= fn.captures)
+    if (kind == OperandFormat::Capture && fn.captures && index >= *fn.captures) {
         fail(offset, "Invalid capture index");
+    }
 }
 
 void check_body(const Function &fn, std::span<const Instruction> code) {
@@ -78,6 +79,10 @@ std::vector<Function> verify_functions(const bytecode::Program &program) {
         functions.push_back({i, code.size(),
                              static_cast<std::size_t>(inst.first),
                              static_cast<std::size_t>(inst.second)});
+
+        if (inst.info.opcode == Opcode::CBegin) {
+            functions.back().captures.reset();
+        }
     }
 
     if (functions.empty() || functions.front().begin != 0)
@@ -124,8 +129,10 @@ std::vector<Function> verify_functions(const bytecode::Program &program) {
         } else {
             if (header != (count ? Opcode::CBegin : Opcode::Begin))
                 fail(inst.offset, "Invalid CLOSURE target");
-            if (target.captures != 0 && target.captures != count)
+            if (target.captures && *target.captures != count) {
                 fail(inst.offset, "Inconsistent capture count");
+            }
+
             target.captures = count;
         }
     }

@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <vector>
+#include <optional>
 
 namespace lvm::bytecode {
 class Program;
@@ -15,7 +16,8 @@ struct Function {
 
     std::size_t arguments;
     std::size_t locals;
-    std::size_t captures = 0;
+
+    std::optional<std::size_t> captures = 0;
 
     bool is_main = false;
     bool called = false;

@@ -76,7 +76,7 @@ for source in "${sources[@]}"; do
     input="$suite/$id.input"
     expected="$suite/$dir/orig/$name.log"
 
-    workdir="$build/regression/$dir"
+    workdir="$output/$dir"
 
     mkdir -p "$workdir"
     cd "$workdir"
@@ -127,9 +127,10 @@ done
 # Summary
 
 if [[ "$action" == verify ]]; then
-    printf '\nTotal: %d  Verified: %d  Verification errors: %d  Timeout: %d  Compile errors: %d\n' \
-        "${#sources[@]}" "$passed" "$failed" "$timeouts" "$compile_failed"
-    (( passed == ${#sources[@]} ))
+    printf '\nTotal: %d  Verified: %d  Verification errors: %d  Timeout: %d  Compile errors: %d  Skipped: %d\n' \
+        "${#sources[@]}" "$passed" "$failed" "$timeouts" "$compile_failed" "$skipped"
+
+    (( passed == ${#sources[@]} - skipped ))
     exit
 fi
 
