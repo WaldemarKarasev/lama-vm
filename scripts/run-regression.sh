@@ -19,11 +19,6 @@ shopt -s nullglob
 
 mode="${1:-partial}"
 action="${2:-run}"
-case "$action" in
-    run) output="$build/regression"; command=("$vm"); error=VM_ERROR ;;
-    verify) output="$build/verification"; command=("$vm" --verify); error=VERIFY_ERROR ;;
-    *) echo "Expected run or verify" >&2; exit 2 ;;
-esac
 
 case "$mode" in
     partial)
@@ -39,7 +34,32 @@ case "$mode" in
         ;;
 
     *)
-        echo "Usage: $0 [partial|full]" >&2
+        echo "Usage: $0 [partial|full] [run|verify|verified]" >&2
+        exit 2
+        ;;
+esac
+
+case "$action" in
+    run)
+        output="$build/regression"
+        command=("$vm")
+        error=VM_ERROR
+        ;;
+
+    verify)
+        output="$build/verification"
+        command=("$vm" --verify)
+        error=VERIFY_ERROR
+        ;;
+
+    verified)
+        output="$build/verified"
+        command=("$vm" --verified)
+        error=VM_ERROR
+        ;;
+
+    *)
+        echo "Expected run, verify or verified" >&2
         exit 2
         ;;
 esac
@@ -81,7 +101,7 @@ for source in "${sources[@]}"; do
     mkdir -p "$workdir"
     cd "$workdir"
 
-    if [[ "$action" == run && ( ! -f $input || ! -f $expected ) ]]; then
+    if [[ "$action" != verify && ( ! -f $input || ! -f $expected ) ]]; then
         echo "Missing source, input or reference output for $id" >&2
         exit 2
     fi
@@ -137,4 +157,8 @@ fi
 printf '\nTotal: %d  Passed: %d  VM errors: %d  Mismatch: %d  Timeout: %d  Compile errors: %d Skipped: %d\n' \
     "${#sources[@]}" "$passed" "$failed" "$mismatch" "$timeouts" "$compile_failed" "$skipped"
 
-(( passed == ${#sources[@]} - ($skipped + $timeouts) ))
+if [[ "$action" == verified ]]; then
+    (( passed == ${#sources[@]} - skipped ))
+else
+    (( passed == ${#sources[@]} - (skipped + timeouts) ))
+fi
