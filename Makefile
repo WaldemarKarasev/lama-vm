@@ -62,10 +62,10 @@ build-vm: build-runtime configure
 
 # Tests
 
-.PHONY: test test-vm test-regression
+.PHONY: test test-vm test-regression test-verify-regression
 
 test:
-	$(MAKE) --keep-going test-vm test-regression
+	$(MAKE) --keep-going test-vm test-regression test-verify-regression
 
 test-vm: build-vm
 	ctest --test-dir $(BUILD_DIR) --output-on-failure --no-tests=error
@@ -76,6 +76,8 @@ test-regression: build-vm build-lamac
 test-regression-full: build-vm build-lamac
 	BUILD_DIR="$(BUILD_DIR)" bash scripts/run-regression.sh full
 
+test-verify-regression: build-vm build-lamac
+	BUILD_DIR="$(BUILD_DIR)" bash scripts/run-regression.sh partial verify
 
 
 # VM Benchmark

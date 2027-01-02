@@ -18,6 +18,12 @@ export LAMA="$lama/runtime"
 shopt -s nullglob
 
 mode="${1:-partial}"
+action="${2:-run}"
+case "$action" in
+    run) output="$build/regression"; command=("$vm"); error=VM_ERROR ;;
+    verify) output="$build/verification"; command=("$vm" --verify); error=VERIFY_ERROR ;;
+    *) echo "Expected run or verify" >&2; exit 2 ;;
+esac
 
 case "$mode" in
     partial)
@@ -75,10 +81,12 @@ for source in "${sources[@]}"; do
     mkdir -p "$workdir"
     cd "$workdir"
 
-    if [[ ! -f $source || ! -f $input || ! -f $expected ]]; then
+    if [[ "$action" == run && ( ! -f $input || ! -f $expected ) ]]; then
         echo "Missing source, input or reference output for $id" >&2
         exit 2
     fi
+
+    if [[ "$action" == verify ]]; then input=/dev/null; fi
 
     rm -f "$name.bc" "$name.actual" "$name.diff" "$name.err"
 
@@ -88,10 +96,10 @@ for source in "${sources[@]}"; do
         status=COMPILE_ERROR
         ((++compile_failed))
 
-    elif timeout -k 2s 15s "$vm" "$name.bc" \
+    elif timeout -k 2s 15s "${command[@]}" "$name.bc" \
         < "$input" > "$name.actual" 2> "$name.err"; then
 
-        if diff -u "$expected" "$name.actual" > "$name.diff"; then
+        if [[ "$action" == verify ]] || diff -u "$expected" "$name.actual" > "$name.diff"; then
             status=PASS
             ((++passed))
         else
@@ -108,7 +116,7 @@ for source in "${sources[@]}"; do
             status=TIMEOUT
             ((++timeouts))
         else
-            status="VM_ERROR($rc)"
+            status="$error($rc)"
             ((++failed))
         fi
     fi
@@ -117,6 +125,13 @@ for source in "${sources[@]}"; do
 done
 
 # Summary
+
+if [[ "$action" == verify ]]; then
+    printf '\nTotal: %d  Verified: %d  Verification errors: %d  Timeout: %d  Compile errors: %d\n' \
+        "${#sources[@]}" "$passed" "$failed" "$timeouts" "$compile_failed"
+    (( passed == ${#sources[@]} ))
+    exit
+fi
 
 printf '\nTotal: %d  Passed: %d  VM errors: %d  Mismatch: %d  Timeout: %d  Compile errors: %d Skipped: %d\n' \
     "${#sources[@]}" "$passed" "$failed" "$mismatch" "$timeouts" "$compile_failed" "$skipped"
